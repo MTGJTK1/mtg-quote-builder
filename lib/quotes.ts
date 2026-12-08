@@ -111,6 +111,8 @@ export type QuoteFormData = {
     parentMtNumber?: string
     extensionNumber?: string
     designChanged?: boolean
+    /** Set when started from a parent quote (lib/followOn.ts). */
+    followOnKind?: 'extension' | 'callback'
   }
   summary?: {
     quoteName?: string

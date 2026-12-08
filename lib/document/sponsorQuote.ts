@@ -97,6 +97,13 @@ export function draftSummary(v: QuoteFormValues): string {
     const mt = h.parentMtNumber?.trim()
     const quote = h.originalStudyQuote?.trim()
     const po = h.originalStudyPo?.trim()
+    if (h.followOnKind === 'callback') {
+      return (
+        `This quote covers callbacks to subjects enrolled in ${mt ? `the ${mt} study` : 'the original study'}, ` +
+        `quoted under "${quote || 'the original quote'}"${po ? ` and ordered under "${po}"` : ''}. ` +
+        'All other study design elements remain the same.'
+      )
+    }
     return (
       `This study is an extension to ${mt ? `the ${mt} study` : 'the original study'} that was quoted under ` +
       `"${quote || 'the original quote'}"${po ? ` and ordered under "${po}"` : ''}. ` +
@@ -162,23 +169,33 @@ export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
   })
 
   // ---- §03 cohorts
-  const cohorts = (v.formData.cohorts ?? []).filter(
-    (c) => c.name.trim() || cohortCount(c) || c.inclusion.trim() || c.exclusion.trim(),
+  // A design-unchanged extension prints only what differs (spec §2, §01):
+  // the cohorts gaining subjects, without their (unchanged) criteria.
+  const minimalExtension = v.isExtension && header.designChanged === false
+  const cohorts = (v.formData.cohorts ?? []).filter((c) =>
+    minimalExtension
+      ? cohortCount(c) > 0
+      : c.name.trim() || cohortCount(c) || c.inclusion.trim() || c.exclusion.trim(),
   )
   const many = cohorts.length > 1
+  // Cohort numbers are the form's (and the parent study's), even when some
+  // cohorts are not printed.
+  const all = v.formData.cohorts ?? []
+  const num = (c: (typeof all)[number]) => all.indexOf(c) + 1
+  const more = minimalExtension ? 'additional ' : ''
   add({
-    id: 'body.size', label: 'Size', part: 'body', editable: true,
-    lines: cohorts.flatMap((c, i) => {
+    id: 'body.size', label: minimalExtension ? 'Additional Subjects' : 'Size', part: 'body', editable: true,
+    lines: cohorts.flatMap((c) => {
       const n = cohortCount(c)
-      const name = c.name.trim() || `Cohort ${i + 1}`
-      const head = many ? `Cohort ${i + 1}. ` : ''
-      const count = n ? ` (${c.upTo ? 'up to ' : ''}${n} ${unitWord(c.unit, n)})` : ''
+      const name = c.name.trim() || `Cohort ${num(c)}`
+      const head = many ? `Cohort ${num(c)}. ` : ''
+      const count = n ? ` (${c.upTo ? 'up to ' : ''}${n} ${more}${unitWord(c.unit, n)})` : ''
       return [
         `${head}${name}${count}`,
         ...c.subcohorts.map((s, j) => {
           const sn = wholeNumber(s.count)
           const label = s.note.trim() || `Subcohort ${j + 1}`
-          return `    ${i + 1}${String.fromCharCode(97 + j)}. ${label}${sn ? ` (${sn} ${unitWord(c.unit, sn)})` : ''}`
+          return `    ${num(c)}${String.fromCharCode(97 + j)}. ${label}${sn ? ` (${sn} ${more}${unitWord(c.unit, sn)})` : ''}`
         }),
       ]
     }),
@@ -186,7 +203,8 @@ export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
 
   // I/E per cohort, as on the multi-cohort quotes. Not overridable: the
   // criteria are already free text, edited in §03.
-  cohorts.forEach((c, i) => {
+  cohorts.forEach((c) => {
+    if (minimalExtension) return // criteria are the parent's, unchanged
     const inc = parseBullets(c.inclusion)
     const exc = parseBullets(c.exclusion)
     if (!inc.length && !exc.length) return
@@ -198,7 +216,7 @@ export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
     rich.push({ kind: 'closing', text: 'No additional inclusions or exclusions.' })
     blocks.push({
       id: `body.ie.${c.id}`,
-      label: many ? `Cohort ${i + 1} I/E Criteria` : 'Inclusions / Exclusions',
+      label: many ? `Cohort ${num(c)} I/E Criteria` : 'Inclusions / Exclusions',
       part: 'body',
       editable: false,
       rich,
@@ -224,7 +242,6 @@ export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
   }
   // Blankable as a whole by the block's "Don't print" (12-03); never on a
   // design-unchanged extension, where the section is not asked.
-  const minimalExtension = v.isExtension && header.designChanged === false
   add({
     id: 'body.timeline', label: 'Timeline', part: 'body', editable: true,
     lines: [minimalExtension ? '' : timelineText(v.formData.timeline, v.formData.cohorts ?? [])],

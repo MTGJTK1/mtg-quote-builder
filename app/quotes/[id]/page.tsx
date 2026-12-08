@@ -57,6 +57,14 @@ export default async function EditQuotePage({
           Download Word (.docx)
         </a>
         <p className="mt-1 text-xs opacity-40">Downloads the last saved version — save first.</p>
+        <p className="mt-3 flex flex-wrap gap-4 text-sm">
+          <Link href={`/quotes/new?from=${id}&kind=extension`} className="underline underline-offset-4">
+            Start an extension of this study
+          </Link>
+          <Link href={`/quotes/new?from=${id}&kind=callback`} className="underline underline-offset-4">
+            Start a callback quote
+          </Link>
+        </p>
       </div>
 
       <QuoteForm reps={reps} initial={initial} quoteId={id} />

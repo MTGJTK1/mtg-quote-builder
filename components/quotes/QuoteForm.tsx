@@ -95,6 +95,8 @@ export function QuoteForm({
   const header = values.formData.header ?? {}
   const serviceTypes = header.serviceTypes ?? []
   const retrospectiveOnly = serviceTypes.length === 1 && serviceTypes[0] === 'Retrospective'
+  // A design-unchanged extension or callback quote asks only what differs.
+  const minimal = values.isExtension && header.designChanged === false
   const specimenTypesTicked = values.formData.specimens?.types ?? []
   // Daily/weekly caps and receiving days only matter for fresh collections.
   const collectsFresh =
@@ -368,10 +370,11 @@ export function QuoteForm({
           allocationNote={values.formData.allocationNote ?? ''}
           onChange={(cohorts) => setFormData('cohorts', cohorts)}
           onAllocationNote={(text) => setFormData('allocationNote', text)}
+          additionalOnly={minimal}
         />
       </Section>
 
-      {!retrospectiveOnly && (
+      {!retrospectiveOnly && !minimal && (
         <Section number="04" title="Collection timepoints">
           <TimepointsSection
             value={values.formData.timepoints ?? {}}
@@ -396,6 +399,8 @@ export function QuoteForm({
         />
       </Section>
 
+      {!minimal && (
+        <>
       <Section number="07" title="Clinical data">
         <ClinicalDataSection
           value={values.formData.clinicalData ?? {}}
@@ -416,6 +421,9 @@ export function QuoteForm({
           collectsFresh={collectsFresh}
         />
       </Section>
+
+        </>
+      )}
 
       <Section number="12" title="Callbacks">
         <CallbacksSection value={values.formData.callbacks ?? {}} onChange={(c) => setFormData('callbacks', c)} />

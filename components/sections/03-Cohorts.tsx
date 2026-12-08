@@ -25,11 +25,14 @@ export function CohortsSection({
   allocationNote,
   onChange,
   onAllocationNote,
+  additionalOnly = false,
 }: {
   cohorts: Cohort[]
   allocationNote: string
   onChange: (cohorts: Cohort[]) => void
   onAllocationNote: (text: string) => void
+  /** A design-unchanged extension: counts are additional; criteria unchanged. */
+  additionalOnly?: boolean
 }) {
   const list = cohorts
   const allocId = useId()
@@ -46,6 +49,7 @@ export function CohortsSection({
           index={i}
           cohort={c}
           canRemove={list.length > 1}
+          additionalOnly={additionalOnly}
           onChange={(patch) => update(i, patch)}
           onRemove={() => onChange(list.filter((_, j) => j !== i))}
         />
@@ -61,7 +65,7 @@ export function CohortsSection({
         Add a cohort
       </button>
 
-      {list.length > 1 && (
+      {list.length > 1 && !additionalOnly && (
         <div>
           <label htmlFor={allocId} className="mb-1.5 block text-sm font-medium">
             Allocation note <span className="text-xs font-normal opacity-50">(internal)</span>
@@ -84,12 +88,14 @@ function CohortCard({
   index,
   cohort: c,
   canRemove,
+  additionalOnly,
   onChange,
   onRemove,
 }: {
   index: number
   cohort: Cohort
   canRemove: boolean
+  additionalOnly: boolean
   onChange: (patch: Partial<Cohort>) => void
   onRemove: () => void
 }) {
@@ -137,7 +143,7 @@ function CohortCard({
         </div>
         <div>
           <label htmlFor={`${id}-count`} className="mb-1.5 block text-sm font-medium">
-            How many
+            {additionalOnly ? 'Additional' : 'How many'}
           </label>
           <input
             id={`${id}-count`}
@@ -182,6 +188,12 @@ function CohortCard({
         </label>
       </div>
 
+      {additionalOnly ? (
+        <p className="mt-3 text-xs opacity-60">
+          Criteria are the original study&apos;s and are not repeated on an extension. Tick &ldquo;The study
+          design has changed&rdquo; in §01 to edit them.
+        </p>
+      ) : (
       <div className="mt-4 grid gap-4">
         <BulletListField
           label="Inclusion criteria"
@@ -196,6 +208,7 @@ function CohortCard({
           placeholder="Name excluded therapies individually, and say whether any become acceptable after a washout — and how long."
         />
       </div>
+      )}
 
       <div className="mt-4">
         <h4 className="mb-2 text-sm font-semibold">Subcohorts</h4>
