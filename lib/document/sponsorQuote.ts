@@ -13,9 +13,10 @@ import Decimal from 'decimal.js'
 
 import { isFlatFee, lineAmount, quoteTotal, type PriceLineInput } from '@/lib/pricing'
 import type { PriceLineValues, QuoteFormValues } from '@/lib/quoteFormValues'
-import { VALIDITY_OPTIONS, buildQuoteNumber } from '@/lib/quotes'
+import { VALIDITY_OPTIONS, buildQuoteNumber, cohortCount, unitWord, wholeNumber } from '@/lib/quotes'
 
-import type { DocBlock } from './blocks'
+import type { DocBlock, RichPart } from './blocks'
+import { flattenBullets, parseBullets } from './bullets'
 
 /** "$1,650" for whole dollars, "$1,650.50" otherwise — as the real quotes print. */
 export function docMoney(d: Decimal): string {
@@ -116,6 +117,55 @@ export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
   add({
     id: 'body.serviceType', label: 'Service Type', part: 'body', editable: true,
     lines: [services.length ? `${services.join(' and ')} collection` : ''],
+  })
+
+  // ---- §03 cohorts
+  const cohorts = (v.formData.cohorts ?? []).filter(
+    (c) => c.name.trim() || cohortCount(c) || c.inclusion.trim() || c.exclusion.trim(),
+  )
+  const many = cohorts.length > 1
+  add({
+    id: 'body.size', label: 'Size', part: 'body', editable: true,
+    lines: cohorts.flatMap((c, i) => {
+      const n = cohortCount(c)
+      const name = c.name.trim() || `Cohort ${i + 1}`
+      const head = many ? `Cohort ${i + 1}. ` : ''
+      const count = n ? ` (${c.upTo ? 'up to ' : ''}${n} ${unitWord(c.unit, n)})` : ''
+      return [
+        `${head}${name}${count}`,
+        ...c.subcohorts.map((s, j) => {
+          const sn = wholeNumber(s.count)
+          const label = s.note.trim() || `Subcohort ${j + 1}`
+          return `    ${i + 1}${String.fromCharCode(97 + j)}. ${label}${sn ? ` (${sn} ${unitWord(c.unit, sn)})` : ''}`
+        }),
+      ]
+    }),
+  })
+
+  // I/E per cohort, as on the multi-cohort quotes. Not overridable: the
+  // criteria are already free text, edited in §03.
+  cohorts.forEach((c, i) => {
+    const inc = parseBullets(c.inclusion)
+    const exc = parseBullets(c.exclusion)
+    if (!inc.length && !exc.length) return
+    const rich: RichPart[] = []
+    if (inc.length) rich.push({ kind: 'heading', text: 'Inclusions' }, { kind: 'bullets', items: inc })
+    if (exc.length) rich.push({ kind: 'heading', text: 'Exclusions' }, { kind: 'bullets', items: exc })
+    // Closes the cohort's criteria so a site can't read an omission as an
+    // unstated allowance (spec §3).
+    rich.push({ kind: 'closing', text: 'No additional inclusions or exclusions.' })
+    blocks.push({
+      id: `body.ie.${c.id}`,
+      label: many ? `Cohort ${i + 1} I/E Criteria` : 'Inclusions / Exclusions',
+      part: 'body',
+      editable: false,
+      rich,
+      lines: rich.flatMap((r) =>
+        r.kind === 'bullets'
+          ? flattenBullets(r.items).map((b) => `${'  '.repeat(b.depth)}• ${b.text}`)
+          : [r.text],
+      ),
+    })
   })
 
   // Free-text rows for anything that fits nowhere else — credit usage, special

@@ -61,3 +61,30 @@ test('overrides: header facts cannot be overridden', () => {
   const ids = printedBlocks(resolveBlocks(composeSponsorQuote(v), v.formData.documentText)).map((b) => b.id)
   assert.ok(ids.includes('header.client'))
 })
+
+test('cohorts: units, up to, singular, subcohort sum, I/E with sub-bullets', () => {
+  const v = abbvie()
+  v.formData = {
+    cohorts: [
+      { id: 'a', name: 'Breast cancer', count: '40', upTo: true, unit: 'tissue',
+        inclusion: 'Primary or mets\n  CNB only', exclusion: '', subcohorts: [] },
+      { id: 'b', name: 'HS', count: '', upTo: false, unit: 'subject', inclusion: '', exclusion: '',
+        subcohorts: [
+          { id: 's1', note: 'Lesional', count: '1', inclusion: '', exclusion: '' },
+          { id: 's2', note: 'Non-lesional', count: '5', inclusion: '', exclusion: '' },
+        ] },
+    ],
+  }
+  const blocks = composeSponsorQuote(v)
+  const size = blocks.find((b) => b.id === 'body.size')!
+  assert.deepEqual(size.lines, [
+    'Cohort 1. Breast cancer (up to 40 tissues)',
+    'Cohort 2. HS (6 subjects)',
+    '    2a. Lesional (1 subject)',
+    '    2b. Non-lesional (5 subjects)',
+  ])
+  const ie = blocks.filter((b) => b.id.startsWith('body.ie.'))
+  assert.equal(ie.length, 1, 'only cohorts with criteria print I/E')
+  assert.equal(ie[0].label, 'Cohort 1 I/E Criteria')
+  assert.deepEqual(ie[0].lines, ['Inclusions', '• Primary or mets', '  • CNB only', 'No additional inclusions or exclusions.'])
+})

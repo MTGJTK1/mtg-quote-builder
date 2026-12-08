@@ -1,4 +1,4 @@
-import type { QuoteFormData } from './quotes'
+import type { Cohort, QuoteFormData, Subcohort } from './quotes'
 
 /**
  * Values shared between the server pages (which load a quote and build the
@@ -51,4 +51,28 @@ export function emptyQuote(reps: Rep[]): QuoteFormValues {
     hubspotDealName: '',
     formData: {},
   }
+}
+
+/** A short random id for cohorts and other repeatable rows. */
+export function newId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID().slice(0, 8)
+    : Math.random().toString(36).slice(2, 10)
+}
+
+export function newCohort(): Cohort {
+  return {
+    id: newId(),
+    name: '',
+    count: '',
+    upTo: false,
+    unit: 'subject',
+    inclusion: '',
+    exclusion: '',
+    subcohorts: [],
+  }
+}
+
+export function newSubcohort(): Subcohort {
+  return { id: newId(), note: '', count: '', inclusion: '', exclusion: '' }
 }

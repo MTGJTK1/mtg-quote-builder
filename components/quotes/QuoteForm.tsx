@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useId, useMemo, useState } from 'react'
 
+import { CohortsSection } from '@/components/sections/03-Cohorts'
 import { DocumentTextEditor } from '@/components/quotes/DocumentTextEditor'
 import { PriceLinesEditor } from '@/components/quotes/PriceLinesEditor'
 import { composeSponsorQuote } from '@/lib/document/sponsorQuote'
@@ -354,6 +355,15 @@ export function QuoteForm({
             )}
           </Field>
         )}
+      </Section>
+
+      <Section number="03" title="Population & cohorts">
+        <CohortsSection
+          cohorts={values.formData.cohorts ?? []}
+          allocationNote={values.formData.allocationNote ?? ''}
+          onChange={(cohorts) => setFormData('cohorts', cohorts)}
+          onAllocationNote={(text) => setFormData('allocationNote', text)}
+        />
       </Section>
 
       <Section number="05" title="Biospecimens">

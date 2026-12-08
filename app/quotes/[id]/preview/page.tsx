@@ -3,6 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
+import { BulletList } from '@/components/ui/BulletList'
 import { printedBlocks, resolveBlocks, type ResolvedBlock } from '@/lib/document/blocks'
 import { composeSponsorQuote } from '@/lib/document/sponsorQuote'
 import {
@@ -106,15 +107,30 @@ export default async function SponsorPreviewPage({
 }
 
 function Row({ block }: { block: ResolvedBlock }) {
+  const rich = block.state === 'generated' ? block.rich : undefined
   return (
     <div className="grid grid-cols-[10rem_1fr] gap-4">
       <span className="font-bold">{block.label ? `${block.label}:` : ''}</span>
       <div>
-        {block.printed.map((line, i) => (
-          <div key={i} className="whitespace-pre-wrap">
-            {line}
-          </div>
-        ))}
+        {rich
+          ? rich.map((part, i) =>
+              part.kind === 'heading' ? (
+                <div key={i} className={i > 0 ? 'mt-3' : ''}>
+                  {part.text}
+                </div>
+              ) : part.kind === 'bullets' ? (
+                <BulletList key={i} items={part.items} />
+              ) : (
+                <div key={i} className="mt-3 underline">
+                  {part.text}
+                </div>
+              ),
+            )
+          : block.printed.map((line, i) => (
+              <div key={i} className="whitespace-pre-wrap">
+                {line}
+              </div>
+            ))}
       </div>
     </div>
   )

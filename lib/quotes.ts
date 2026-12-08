@@ -64,6 +64,57 @@ export function statusLabel(value: string): string {
  * forward-compatibility is the reason this lives in a JSON column at all
  * (build brief §2).
  */
+/**
+ * What a cohort's count counts (DECISIONS 2026-12-08, Part 3 item 3): a
+ * subject by default, but a quote can be "up to 40 tissues".
+ */
+export const COUNT_UNITS = ['subject', 'case', 'tissue', 'block'] as const
+export type CountUnit = (typeof COUNT_UNITS)[number]
+
+export function unitWord(unit: string, n: number): string {
+  return n === 1 ? unit : `${unit}s`
+}
+
+export type Subcohort = {
+  id: string
+  note: string
+  count: string
+  inclusion: string
+  exclusion: string
+}
+
+export type Cohort = {
+  /** Stable id: document overrides and per-cohort settings key on it. */
+  id: string
+  name: string
+  count: string
+  upTo: boolean
+  unit: CountUnit
+  inclusion: string
+  exclusion: string
+  subcohorts: Subcohort[]
+}
+
+/** A cohort's count: the subcohort sum when it has subcohorts. */
+export function cohortCount(c: Cohort): number {
+  if (c.subcohorts.length) {
+    return c.subcohorts.reduce((t, s) => t + wholeNumber(s.count), 0)
+  }
+  return wholeNumber(c.count)
+}
+
+export function wholeNumber(v: string): number {
+  const t = String(v ?? '').replace(/[,\s]/g, '')
+  return /^\d+$/.test(t) ? Number(t) : 0
+}
+
+/** Strips a typed "Cohort 1:" — the document numbers cohorts itself. */
+export function cleanCohortName(name: string): string {
+  return name
+    .replace(/^\s*cohort\s*\d+\s*[:.\-–]?\s*/i, '')
+    .replace(/^\s*cohort\s*[:.\-–]\s*/i, '')
+}
+
 export type QuoteFormData = {
   header?: {
     sponsorContactName?: string
@@ -82,6 +133,10 @@ export type QuoteFormData = {
     quoteName?: string
     summaryText?: string
   }
+  /** §03 — cohorts. */
+  cohorts?: Cohort[]
+  /** §03 — only meaningful with more than one cohort; internal, not printed. */
+  allocationNote?: string
   /** Free-text rows printed in the body: credit usage, special terms. */
   additional?: { label: string; text: string }[]
   /** Rep overrides of generated document text, keyed by block id. */

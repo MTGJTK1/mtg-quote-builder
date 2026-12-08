@@ -20,7 +20,20 @@ export type DocBlock = {
   editable: boolean
   /** Where on the document it sits — used for grouping and keep-together. */
   part: 'header' | 'body' | 'pricing'
+  /**
+   * Structured content for blocks that are more than lines (I/E criteria
+   * with nested bullets). Renderers prefer it while the block is generated;
+   * `lines` stays the plain-text form, used for overrides.
+   */
+  rich?: RichPart[]
 }
+
+export type RichPart =
+  | { kind: 'heading'; text: string }
+  | { kind: 'bullets'; items: BulletItem[] }
+  | { kind: 'closing'; text: string }
+
+import type { BulletItem } from './bullets'
 
 export type TextOverride =
   | {
