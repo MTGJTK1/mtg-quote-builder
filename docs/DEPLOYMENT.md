@@ -114,7 +114,15 @@ sudo systemctl restart studybuilder
 
     DATABASE_URL=postgresql://...-pooler...   # pooled, for the app
     DIRECT_URL=postgresql://...               # unpooled, for migrations only
-    HUBSPOT_TOKEN=pat-na1-...                 # the read-only service key
+    HUBSPOT_PRIVATE_APP_TOKEN=pat-na1-...     # read-only; the deal lookup is hidden without it
+    AUTH_MICROSOFT_ENTRA_ID_ID=...            # Entra app registration (checklist §3)
+    AUTH_MICROSOFT_ENTRA_ID_SECRET=...
+    AUTH_MICROSOFT_ENTRA_ID_ISSUER=https://login.microsoftonline.com/<tenant-id>/v2.0
+    AUTH_SECRET=...                           # openssl rand -base64 33
+    AUTH_URL=https://studybuilderbd.mtgroupbio.com
+
+The step-by-step for getting each value is
+`docs/handoff/LAUNCH_CHECKLIST_John_and_Marius.md`.
 
 Two database URLs is not a mistake. Migrations against a transaction-mode pooler
 fail on lock acquisition, sometimes only under load, so `prisma7.config.ts`
@@ -122,9 +130,14 @@ prefers `DIRECT_URL`.
 
 ## Before it goes live
 
-**The app has no authentication yet.** A subdomain is not private — they get
-found and guessed — and the internal draft carries pricing notes, margins and
-site costs. Login goes in before the DNS record does, not after.
+Sign-in is built: Microsoft 365 work accounts (Entra ID), and only people in
+the `User` table get in — run `npm run db:seed` once on a fresh database. The
+development sign-in form is disabled whenever `NODE_ENV=production` or Entra
+is configured. Still add the DNS record **last**, after a test sign-in works
+on the server: the internal views carry pricing history and price notes.
+
+Nothing extra is needed on the server for Word downloads — the .docx is built
+in Node. (LibreOffice is only for checking formatting during development.)
 
 ## The alternative, for the record
 
