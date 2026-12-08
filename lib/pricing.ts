@@ -2,12 +2,13 @@
  * Price-line arithmetic. Decisions 2026-12-08, Part 1.
  *
  * Pure functions, no database access, so they run the same in the form, the
- * document generator and the server. Money is Prisma's Decimal throughout —
- * never a JS number (AGENTS.md).
+ * document generator and the server. Money is a Decimal throughout — never a
+ * JS number (AGENTS.md). decimal.js rather than Prisma's re-export so this
+ * module is safe to import from client components; Prisma accepts these
+ * values (or their toFixed strings) for Decimal columns.
  */
-import { Prisma } from '@/lib/generated/prisma/client'
+import Decimal from 'decimal.js'
 
-type Decimal = Prisma.Decimal
 type DecimalInput = Decimal | string | number
 
 export const FLAT_FEE = 'flat fee'
@@ -32,7 +33,7 @@ export type PriceLineInput = {
 }
 
 function dec(v: DecimalInput): Decimal {
-  return v instanceof Prisma.Decimal ? v : new Prisma.Decimal(v)
+  return v instanceof Decimal ? v : new Decimal(v)
 }
 
 export function isFlatFee(unit: string): boolean {
@@ -61,7 +62,7 @@ export function quoteTotal(lines: readonly PriceLineInput[]): Decimal {
   return lines.reduce<Decimal>((sum, l) => {
     const a = lineAmount(l)
     return a ? sum.plus(a) : sum
-  }, new Prisma.Decimal(0))
+  }, new Decimal(0))
 }
 
 export type BundleSpecimen = {

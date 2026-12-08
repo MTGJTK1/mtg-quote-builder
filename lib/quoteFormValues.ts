@@ -10,6 +10,19 @@ import type { QuoteFormData } from './quotes'
  */
 export type Rep = { id: string; name: string }
 
+/** One price line as the form edits it: every value a string until saved. */
+export type PriceLineValues = {
+  label: string
+  rate: string
+  unit: string
+  /** Blank = a printed rate only (decisions 2026-12-08, Part 1). */
+  quantity: string
+}
+
+export function emptyPriceLine(): PriceLineValues {
+  return { label: '', rate: '', unit: 'subject', quantity: '' }
+}
+
 export type QuoteFormValues = {
   client: string
   sponsorAcronym: string
@@ -17,7 +30,7 @@ export type QuoteFormValues = {
   preparedById: string
   quoteDate: string
   status: string
-  totalCost: string
+  priceLines: PriceLineValues[]
   specimenTypes: string[]
   isExtension: boolean
   hubspotDealName: string
@@ -32,7 +45,7 @@ export function emptyQuote(reps: Rep[]): QuoteFormValues {
     preparedById: reps[0]?.id ?? '',
     quoteDate: new Date().toISOString().slice(0, 10),
     status: 'draft',
-    totalCost: '',
+    priceLines: [emptyPriceLine()],
     specimenTypes: [],
     isExtension: false,
     hubspotDealName: '',

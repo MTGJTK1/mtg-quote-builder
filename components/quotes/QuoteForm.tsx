@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
+import { PriceLinesEditor } from '@/components/quotes/PriceLinesEditor'
 import type { QuoteFormValues, Rep } from '@/lib/quoteFormValues'
 import {
   QUOTE_STATUSES,
@@ -386,26 +387,11 @@ export function QuoteForm({
       </Section>
 
       <Section number="10" title="Pricing">
-        <PartialNote>
-          One total for the whole study — that is all this captures today.
-          Per-specimen pricing, shipping, screenfails, historical comparables
-          and internal pricing notes arrive in Phase 4.
-        </PartialNote>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label="Total study cost"
-          >
-            {(id) => (
-              <input
-                id={id}
-                className={field}
-                value={values.totalCost}
-                onChange={(e) => set('totalCost', e.target.value)}
-                placeholder="125000.00"
-                inputMode="decimal"
-              />
-            )}
-          </Field>
+        <PriceLinesEditor
+          lines={values.priceLines}
+          onChange={(lines) => set('priceLines', lines)}
+        />
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <Field label="Status">
             {(id) => (
               <select

@@ -8,7 +8,10 @@ export async function GET(_request: Request, ctx: RouteContext<'/api/quotes/[id]
   const { id } = await ctx.params
   const quote = await prisma.quote.findUnique({
     where: { id },
-    include: { preparedBy: { select: { id: true, name: true } } },
+    include: {
+      preparedBy: { select: { id: true, name: true } },
+      priceLines: { orderBy: { position: 'asc' } },
+    },
   })
 
   if (!quote) return Response.json({ error: 'Quote not found.' }, { status: 404 })
@@ -16,6 +19,7 @@ export async function GET(_request: Request, ctx: RouteContext<'/api/quotes/[id]
   return Response.json({
     ...quote,
     totalCost: quote.totalCost?.toString() ?? null,
+    priceLines: quote.priceLines.map((l) => ({ ...l, rate: l.rate.toString() })),
   })
 }
 
@@ -30,7 +34,15 @@ export async function PUT(request: Request, ctx: RouteContext<'/api/quotes/[id]'
   const existing = await prisma.quote.findUnique({ where: { id }, select: { id: true } })
   if (!existing) return Response.json({ error: 'Quote not found.' }, { status: 404 })
 
-  const quote = await prisma.quote.update({ where: { id }, data: parsed.value })
+  // Replace the lines wholesale in the same update, so a save is atomic: the
+  // stored total and the stored lines can never disagree.
+  const quote = await prisma.quote.update({
+    where: { id },
+    data: {
+      ...parsed.value,
+      priceLines: { deleteMany: {}, create: parsed.priceLines },
+    },
+  })
   return Response.json({ id: quote.id, quoteNumber: quote.quoteNumber })
 }
 

@@ -36,6 +36,8 @@ export async function POST(request: Request) {
     return Response.json({ errors: parsed.errors }, { status: 400 })
   }
 
-  const quote = await prisma.quote.create({ data: parsed.value })
+  const quote = await prisma.quote.create({
+    data: { ...parsed.value, priceLines: { create: parsed.priceLines } },
+  })
   return Response.json({ id: quote.id, quoteNumber: quote.quoteNumber }, { status: 201 })
 }

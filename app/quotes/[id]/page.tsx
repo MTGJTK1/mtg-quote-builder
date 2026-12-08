@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { QuoteForm } from '@/components/quotes/QuoteForm'
-import type { QuoteFormValues } from '@/lib/quoteFormValues'
+import { emptyPriceLine, type QuoteFormValues } from '@/lib/quoteFormValues'
 import { prisma } from '@/lib/db'
 import { formatQuoteDate, type QuoteFormData } from '@/lib/quotes'
 
@@ -14,7 +14,10 @@ export default async function EditQuotePage({
   const { id } = await params
 
   const [quote, reps] = await Promise.all([
-    prisma.quote.findUnique({ where: { id } }),
+    prisma.quote.findUnique({
+      where: { id },
+      include: { priceLines: { orderBy: { position: 'asc' } } },
+    }),
     prisma.user.findMany({
       orderBy: { name: 'asc' },
       select: { id: true, name: true },
@@ -30,7 +33,14 @@ export default async function EditQuotePage({
     preparedById: quote.preparedById,
     quoteDate: quote.quoteDate.toISOString().slice(0, 10),
     status: quote.status,
-    totalCost: quote.totalCost?.toString() ?? '',
+    priceLines: quote.priceLines.length
+      ? quote.priceLines.map((l) => ({
+          label: l.label,
+          rate: l.rate.toFixed(2),
+          unit: l.unit,
+          quantity: l.quantity == null ? '' : String(l.quantity),
+        }))
+      : [emptyPriceLine()],
     specimenTypes: quote.specimenTypes,
     isExtension: quote.isExtension,
     hubspotDealName: quote.hubspotDealName ?? '',

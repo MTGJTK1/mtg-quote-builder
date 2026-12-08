@@ -1,5 +1,8 @@
+import Decimal from 'decimal.js'
+
 import { Prisma } from '@/lib/generated/prisma/client'
 
+import { isFlatFee, quoteTotal } from './pricing'
 import { QUOTE_STATUS_VALUES, buildQuoteNumber, type QuoteFormData } from './quotes'
 
 export type QuoteInput = {
@@ -19,8 +22,17 @@ export type QuoteInput = {
   quoteNumber: string
 }
 
+/** A validated price line, ready for PriceLine.create. */
+export type PriceLineData = {
+  position: number
+  label: string
+  rate: string
+  unit: string
+  quantity: number | null
+}
+
 export type ParseResult =
-  | { ok: true; value: QuoteInput }
+  | { ok: true; value: QuoteInput; priceLines: PriceLineData[] }
   | { ok: false; errors: string[] }
 
 function str(value: unknown): string {
@@ -62,17 +74,10 @@ export function parseQuoteInput(body: unknown): ParseResult {
     ? raw.specimenTypes.filter((t): t is string => typeof t === 'string' && t.trim() !== '')
     : []
 
-  // Money is Decimal, never a JS float — see AGENTS.md.
-  let totalCost: Prisma.Decimal | null = null
-  const totalCostRaw = str(raw.totalCost)
-  if (totalCostRaw) {
-    try {
-      totalCost = new Prisma.Decimal(totalCostRaw.replace(/[$,]/g, ''))
-      if (totalCost.isNegative()) errors.push('Total cost cannot be negative (§10).')
-    } catch {
-      errors.push('Total cost must be a number (§10).')
-    }
-  }
+  // Money is Decimal, never a JS float — see AGENTS.md. The total is not an
+  // input: it is always the sum of the price lines (decisions 2026-12-08).
+  const priceLines = parsePriceLines(raw.priceLines, errors)
+  const totalCost = new Prisma.Decimal(quoteTotal(priceLines).toFixed(2))
 
   if (errors.length > 0) return { ok: false, errors }
 
@@ -82,6 +87,7 @@ export function parseQuoteInput(body: unknown): ParseResult {
 
   return {
     ok: true,
+    priceLines,
     value: {
       client,
       quoteName,
@@ -102,4 +108,49 @@ export function parseQuoteInput(body: unknown): ParseResult {
       }),
     },
   }
+}
+
+/**
+ * Price lines from the form. Lines left entirely blank are dropped, so the
+ * empty starter row never blocks a save. Errors name the line by its number
+ * on screen, in §10.
+ */
+function parsePriceLines(value: unknown, errors: string[]): PriceLineData[] {
+  if (!Array.isArray(value)) return []
+  const out: PriceLineData[] = []
+  value.forEach((row, i) => {
+    const r = (row ?? {}) as Record<string, unknown>
+    const label = str(r.label)
+    const rateRaw = str(r.rate).replace(/[$,\s]/g, '')
+    const unit = str(r.unit) || 'subject'
+    const qtyRaw = str(r.quantity).replace(/[,\s]/g, '')
+    if (!label && !rateRaw && !qtyRaw) return
+
+    const where = `Price line ${i + 1} (§10)`
+    if (!label) errors.push(`${where}: give it a label — that is what the sponsor reads.`)
+
+    let rate: Decimal | null = null
+    try {
+      rate = new Decimal(rateRaw)
+      if (!rate.isFinite()) throw new Error()
+      if (rate.decimalPlaces() > 2) errors.push(`${where}: the rate has more than two decimal places.`)
+    } catch {
+      errors.push(`${where}: the rate must be a dollar amount.`)
+      rate = null
+    }
+
+    let quantity: number | null = null
+    if (qtyRaw && !isFlatFee(unit)) {
+      if (!/^\d+$/.test(qtyRaw)) {
+        errors.push(`${where}: quantity must be a whole number, or blank for a rate only.`)
+      } else {
+        quantity = Number(qtyRaw)
+      }
+    }
+
+    if (rate) {
+      out.push({ position: out.length, label, rate: rate.toFixed(2), unit, quantity })
+    }
+  })
+  return out
 }
