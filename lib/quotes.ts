@@ -134,6 +134,8 @@ export type QuoteFormData = {
   timeline?: Timeline
   /** §12 */
   callbacks?: Callbacks
+  /** How Total Study Costs reads: lines | total | perSubject | perShipment. */
+  totalDisplay?: string
   /** Free-text rows printed in the body: credit usage, special terms. */
   additional?: { label: string; text: string }[]
   /** Rep overrides of generated document text, keyed by block id. */

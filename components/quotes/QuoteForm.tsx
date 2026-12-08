@@ -15,7 +15,7 @@ import {
   TimelineSection,
   TimepointsSection,
 } from '@/components/sections/StudySections'
-import { draftSummary } from '@/lib/document/sponsorQuote'
+import { TOTAL_DISPLAYS, draftSummary } from '@/lib/document/sponsorQuote'
 import { composeSponsorQuote } from '@/lib/document/sponsorQuote'
 import { orderedSpecimens } from '@/lib/specimens'
 import type { QuoteFormValues, Rep } from '@/lib/quoteFormValues'
@@ -477,6 +477,22 @@ export function QuoteForm({
           quoteId={quoteId}
         />
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <Field label="How the total prints" hint="The sum is the same either way.">
+            {(id) => (
+              <select
+                id={id}
+                className={field}
+                value={values.formData.totalDisplay ?? 'lines'}
+                onChange={(e) => setFormData('totalDisplay', e.target.value)}
+              >
+                {TOTAL_DISPLAYS.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
           <Field label="Status">
             {(id) => (
               <select

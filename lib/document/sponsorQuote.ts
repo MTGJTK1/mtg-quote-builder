@@ -118,6 +118,52 @@ export function draftSummary(v: QuoteFormValues): string {
   return `The goal of this study is to collect and evaluate ${and(specs) || 'biospecimens'} from ${and(pop) || 'study'} subjects.`
 }
 
+export const TOTAL_DISPLAYS = [
+  { value: 'lines', label: 'Each line, then the total' },
+  { value: 'total', label: 'Just the total' },
+  { value: 'perSubject', label: 'Per subject, then the total' },
+  { value: 'perShipment', label: 'Per shipment, then the total' },
+] as const
+export type TotalDisplay = (typeof TOTAL_DISPLAYS)[number]['value']
+
+/**
+ * The Total Study Costs block, as the rep chose it shown (decisions
+ * 2026-12-08, Part 1, "Display of the total"). The arithmetic underneath is
+ * always the sum of the lines; only the presentation changes. Per subject
+ * divides by the cohorts' subjects, per shipment by the shipment lines'
+ * quantities — and falls back to each line when there is nothing to divide by.
+ */
+function totalLines(
+  v: QuoteFormValues,
+  counted: { p: ParsedLine; amount: Decimal }[],
+  total: Decimal,
+): string[] {
+  const display = (v.formData.totalDisplay as TotalDisplay | undefined) ?? 'lines'
+  const totalLine = `${docMoney(total)} (Total)`
+  const per = (n: number, unit: string) => `${docMoney(total.div(n).toDecimalPlaces(2))} / ${unit}`
+  if (display === 'total') return [totalLine]
+  if (display === 'perSubject') {
+    const subjects = (v.formData.cohorts ?? []).reduce((n, c) => n + cohortCount(c), 0)
+    if (subjects > 0) return [per(subjects, 'subject'), totalLine]
+  }
+  if (display === 'perShipment') {
+    const shipments = counted
+      .filter(({ p }) => p.values.unit.trim().toLowerCase() === 'shipment')
+      .reduce((n, { p }) => n + (p.input.quantity ?? 0), 0)
+    if (shipments > 0) return [per(shipments, 'shipment'), totalLine]
+  }
+  // The real quotes list each addend, then the total (spec §3).
+  return [
+    ...(counted.length > 1
+      ? counted.map(({ p, amount }) => {
+          const label = p.values.label.trim()
+          return `${docMoney(amount)}${label ? ` (${label})` : ''}`
+        })
+      : []),
+    totalLine,
+  ]
+}
+
 type Draft = Omit<DocBlock, 'lines'> & { lines: (string | undefined | null | false)[] }
 
 export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
@@ -276,18 +322,7 @@ export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
   const total = quoteTotal(lines.map((p) => p.input))
   add({
     id: 'pricing.total', label: 'Total Study Costs', part: 'pricing', editable: true,
-    lines: counted.length
-      ? [
-          // The real quotes list each addend, then the total (spec §3).
-          ...(counted.length > 1
-            ? counted.map(({ p, amount }) => {
-                const label = p.values.label.trim()
-                return `${docMoney(amount)}${label ? ` (${label})` : ''}`
-              })
-            : []),
-          `${docMoney(total)} (Total)`,
-        ]
-      : [],
+    lines: counted.length ? totalLines(v, counted, total) : [],
   })
 
   return blocks

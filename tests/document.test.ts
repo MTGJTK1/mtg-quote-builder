@@ -88,3 +88,17 @@ test('cohorts: units, up to, singular, subcohort sum, I/E with sub-bullets', () 
   assert.equal(ie[0].label, 'Cohort 1 I/E Criteria')
   assert.deepEqual(ie[0].lines, ['Inclusions', '• Primary or mets', '  • CNB only', 'No additional inclusions or exclusions.'])
 })
+
+test('total display: per subject, just the total, fallback to lines', () => {
+  const v = abbvie()
+  v.formData = {
+    totalDisplay: 'perSubject',
+    cohorts: [{ id: 'a', name: 'NSCLC', count: '10', upTo: false, unit: 'subject', inclusion: '', exclusion: '', subcohorts: [] }],
+  }
+  assert.deepEqual(byId(v)['pricing.total'], ['$3,320.50 / subject', '$33,205 (Total)'])
+  v.formData.totalDisplay = 'total'
+  assert.deepEqual(byId(v)['pricing.total'], ['$33,205 (Total)'])
+  // Nothing to divide by: shows each line rather than a wrong number.
+  v.formData.totalDisplay = 'perShipment'
+  assert.equal(byId(v)['pricing.total'].length, 4)
+})
