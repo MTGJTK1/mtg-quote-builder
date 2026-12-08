@@ -69,6 +69,8 @@ Full steps: `docs/DEPLOYMENT.md`.
 
 - [ ] Node.js 20+ installed.
 - [ ] Code in `/srv/studybuilder`, `npm ci`, `npm run db:deploy`, `npm run build`.
+- [ ] `npm run db:seed` once — creates the team's user rows. **Only people in
+      that table can sign in**, even with a valid MT Group Microsoft account.
 - [ ] `/etc/studybuilder.env` = the note's contents, owner root, mode 600.
 - [ ] systemd service `studybuilder` running; `curl http://127.0.0.1:3000/api/health`
       reports the database as OK.

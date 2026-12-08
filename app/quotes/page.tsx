@@ -1,3 +1,4 @@
+import { requireUser } from '@/lib/session'
 import Link from 'next/link'
 
 import { prisma } from '@/lib/db'
@@ -8,6 +9,7 @@ export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Quote register — MT Group' }
 
 export default async function RegisterPage() {
+  await requireUser()
   const quotes = await prisma.quote.findMany({
     // Newest quote first; last-edited breaks ties within a day.
     orderBy: [{ quoteDate: 'desc' }, { updatedAt: 'desc' }],

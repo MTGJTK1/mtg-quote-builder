@@ -1,3 +1,4 @@
+import { apiUser } from '@/lib/session'
 import { prisma } from '@/lib/db'
 import { parseQuoteInput } from '@/lib/quoteInput'
 
@@ -5,6 +6,8 @@ export const dynamic = 'force-dynamic'
 
 /** GET /api/quotes/[id] — load one quote for editing. */
 export async function GET(_request: Request, ctx: RouteContext<'/api/quotes/[id]'>) {
+  const { denied } = await apiUser()
+  if (denied) return denied
   const { id } = await ctx.params
   const quote = await prisma.quote.findUnique({
     where: { id },
@@ -25,6 +28,8 @@ export async function GET(_request: Request, ctx: RouteContext<'/api/quotes/[id]
 
 /** PUT /api/quotes/[id] — save edits. */
 export async function PUT(request: Request, ctx: RouteContext<'/api/quotes/[id]'>) {
+  const { denied } = await apiUser()
+  if (denied) return denied
   const { id } = await ctx.params
   const parsed = parseQuoteInput(await request.json().catch(() => null))
   if (!parsed.ok) {
@@ -48,6 +53,8 @@ export async function PUT(request: Request, ctx: RouteContext<'/api/quotes/[id]'
 
 /** DELETE /api/quotes/[id] */
 export async function DELETE(_request: Request, ctx: RouteContext<'/api/quotes/[id]'>) {
+  const { denied } = await apiUser()
+  if (denied) return denied
   const { id } = await ctx.params
   const existing = await prisma.quote.findUnique({ where: { id }, select: { id: true } })
   if (!existing) return Response.json({ error: 'Quote not found.' }, { status: 404 })

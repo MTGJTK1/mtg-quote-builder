@@ -1,3 +1,4 @@
+import { requireUser } from '@/lib/session'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
@@ -11,6 +12,7 @@ export const dynamic = 'force-dynamic'
 export default async function EditQuotePage({
   params,
 }: PageProps<'/quotes/[id]'>) {
+  await requireUser()
   const { id } = await params
 
   const [loaded, reps] = await Promise.all([

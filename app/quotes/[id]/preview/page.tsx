@@ -1,3 +1,4 @@
+import { requireUser } from '@/lib/session'
 import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -25,6 +26,7 @@ export const metadata = { title: 'Sponsor view — MT Group' }
 export default async function SponsorPreviewPage({
   params,
 }: PageProps<'/quotes/[id]/preview'>) {
+  await requireUser()
   const { id } = await params
   const loaded = await loadQuoteValues(id)
   if (!loaded) notFound()

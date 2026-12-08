@@ -1,3 +1,4 @@
+import { apiUser } from '@/lib/session'
 import { prisma } from '@/lib/db'
 import { parseQuoteInput } from '@/lib/quoteInput'
 
@@ -5,6 +6,8 @@ export const dynamic = 'force-dynamic'
 
 /** GET /api/quotes — the register list. */
 export async function GET() {
+  const { denied } = await apiUser()
+  if (denied) return denied
   const quotes = await prisma.quote.findMany({
     // Newest quote first; last-edited breaks ties within a day.
     orderBy: [{ quoteDate: 'desc' }, { updatedAt: 'desc' }],
@@ -31,6 +34,8 @@ export async function GET() {
 
 /** POST /api/quotes — create a quote. */
 export async function POST(request: Request) {
+  const { denied } = await apiUser()
+  if (denied) return denied
   const parsed = parseQuoteInput(await request.json().catch(() => null))
   if (!parsed.ok) {
     return Response.json({ errors: parsed.errors }, { status: 400 })
