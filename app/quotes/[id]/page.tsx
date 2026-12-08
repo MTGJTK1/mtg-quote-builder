@@ -2,9 +2,9 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { QuoteForm } from '@/components/quotes/QuoteForm'
-import { emptyPriceLine, type QuoteFormValues } from '@/lib/quoteFormValues'
+import { loadQuoteValues } from '@/lib/quoteFromDb'
 import { prisma } from '@/lib/db'
-import { formatQuoteDate, type QuoteFormData } from '@/lib/quotes'
+import { formatQuoteDate } from '@/lib/quotes'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,39 +13,16 @@ export default async function EditQuotePage({
 }: PageProps<'/quotes/[id]'>) {
   const { id } = await params
 
-  const [quote, reps] = await Promise.all([
-    prisma.quote.findUnique({
-      where: { id },
-      include: { priceLines: { orderBy: { position: 'asc' } } },
-    }),
+  const [loaded, reps] = await Promise.all([
+    loadQuoteValues(id),
     prisma.user.findMany({
       orderBy: { name: 'asc' },
       select: { id: true, name: true },
     }),
   ])
 
-  if (!quote) notFound()
-
-  const initial: QuoteFormValues = {
-    client: quote.client,
-    sponsorAcronym: quote.sponsorAcronym ?? '',
-    quoteName: quote.quoteName,
-    preparedById: quote.preparedById,
-    quoteDate: quote.quoteDate.toISOString().slice(0, 10),
-    status: quote.status,
-    priceLines: quote.priceLines.length
-      ? quote.priceLines.map((l) => ({
-          label: l.label,
-          rate: l.rate.toFixed(2),
-          unit: l.unit,
-          quantity: l.quantity == null ? '' : String(l.quantity),
-        }))
-      : [emptyPriceLine()],
-    specimenTypes: quote.specimenTypes,
-    isExtension: quote.isExtension,
-    hubspotDealName: quote.hubspotDealName ?? '',
-    formData: (quote.formData ?? {}) as QuoteFormData,
-  }
+  if (!loaded) notFound()
+  const initial = loaded.values
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
@@ -58,15 +35,21 @@ export default async function EditQuotePage({
 
       <div className="mt-4 mb-8">
         <h1 className="text-2xl font-semibold tracking-tight">
-          {quote.quoteName}
+          {initial.quoteName}
         </h1>
-        <p className="mt-1.5 font-mono text-sm opacity-50">{quote.quoteNumber}</p>
+        <p className="mt-1.5 font-mono text-sm opacity-50">{loaded.quoteNumber}</p>
         <p className="mt-1 text-xs opacity-40">
-          Last saved {formatQuoteDate(quote.updatedAt)}
+          Last saved {formatQuoteDate(loaded.updatedAt)}
         </p>
+        <Link
+          href={`/quotes/${id}/preview`}
+          className="mt-3 inline-block rounded-md border border-black/15 px-3 py-1.5 text-sm dark:border-white/20"
+        >
+          Sponsor view
+        </Link>
       </div>
 
-      <QuoteForm reps={reps} initial={initial} quoteId={quote.id} />
+      <QuoteForm reps={reps} initial={initial} quoteId={id} />
     </main>
   )
 }

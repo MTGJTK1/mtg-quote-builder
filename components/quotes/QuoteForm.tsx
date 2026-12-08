@@ -2,9 +2,11 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 
+import { DocumentTextEditor } from '@/components/quotes/DocumentTextEditor'
 import { PriceLinesEditor } from '@/components/quotes/PriceLinesEditor'
+import { composeSponsorQuote } from '@/lib/document/sponsorQuote'
 import type { QuoteFormValues, Rep } from '@/lib/quoteFormValues'
 import {
   QUOTE_STATUSES,
@@ -72,6 +74,13 @@ export function QuoteForm({
       formData: { ...v.formData, header: { ...v.formData.header, [key]: value } },
     }))
   }
+
+  function setFormData<K extends string>(key: K, value: unknown) {
+    setValues((v) => ({ ...v, formData: { ...v.formData, [key]: value } }))
+  }
+
+  const blocks = useMemo(() => composeSponsorQuote(values), [values])
+  const additional = values.formData.additional ?? []
 
   const header = values.formData.header ?? {}
   const serviceTypes = header.serviceTypes ?? []
@@ -384,6 +393,22 @@ export function QuoteForm({
             />
           )}
         </Field>
+        <Field label="Summary" className="mt-4" hint="Prints as the quote's opening paragraph.">
+          {(id) => (
+            <textarea
+              id={id}
+              className={field}
+              rows={3}
+              value={values.formData.summary?.summaryText ?? ''}
+              onChange={(e) =>
+                setFormData('summary', {
+                  ...values.formData.summary,
+                  summaryText: e.target.value,
+                })
+              }
+            />
+          )}
+        </Field>
       </Section>
 
       <Section number="10" title="Pricing">
@@ -409,6 +434,77 @@ export function QuoteForm({
             )}
           </Field>
         </div>
+      </Section>
+
+      <Section number="11" title="Quote wording">
+        <h3 className="mb-2 text-sm font-semibold">Anything else to print</h3>
+        <p className="mb-3 text-xs opacity-60">
+          For details that belong on the quote but nowhere above — credit
+          usage, a special term. Each prints as its own labelled row.
+        </p>
+        <div className="mb-6 flex flex-col gap-3">
+          {additional.map((row, i) => (
+            <div
+              key={i}
+              className="grid gap-3 rounded-md border border-black/10 p-3 sm:grid-cols-[12rem_1fr] dark:border-white/15"
+            >
+              <Field label="Label">
+                {(id) => (
+                  <input
+                    id={id}
+                    className={field}
+                    value={row.label}
+                    placeholder="Credit Usage"
+                    onChange={(e) =>
+                      setFormData(
+                        'additional',
+                        additional.map((r, j) => (j === i ? { ...r, label: e.target.value } : r)),
+                      )
+                    }
+                  />
+                )}
+              </Field>
+              <Field label="Text">
+                {(id) => (
+                  <textarea
+                    id={id}
+                    className={field}
+                    rows={2}
+                    value={row.text}
+                    placeholder="Payment for subjects collected under this study will be covered by an existing $10,300 credit."
+                    onChange={(e) =>
+                      setFormData(
+                        'additional',
+                        additional.map((r, j) => (j === i ? { ...r, text: e.target.value } : r)),
+                      )
+                    }
+                  />
+                )}
+              </Field>
+              <button
+                type="button"
+                className="justify-self-start text-xs text-red-600 underline underline-offset-4 sm:col-span-2 dark:text-red-400"
+                onClick={() => setFormData('additional', additional.filter((_, j) => j !== i))}
+              >
+                Remove this row
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="self-start rounded-md border border-black/15 px-3 py-1.5 text-sm dark:border-white/20"
+            onClick={() => setFormData('additional', [...additional, { label: '', text: '' }])}
+          >
+            Add a row
+          </button>
+        </div>
+
+        <h3 className="mb-2 text-sm font-semibold">Review the wording</h3>
+        <DocumentTextEditor
+          blocks={blocks}
+          overrides={values.formData.documentText}
+          onChange={(next) => setFormData('documentText', next)}
+        />
       </Section>
 
       <div className="flex flex-wrap items-center gap-3 border-t border-black/10 pt-6 dark:border-white/15">

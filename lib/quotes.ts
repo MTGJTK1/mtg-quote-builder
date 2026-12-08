@@ -1,3 +1,5 @@
+import type { TextOverrides } from './document/blocks'
+
 /**
  * Shared vocabulary for quotes.
  *
@@ -80,6 +82,10 @@ export type QuoteFormData = {
     quoteName?: string
     summaryText?: string
   }
+  /** Free-text rows printed in the body: credit usage, special terms. */
+  additional?: { label: string; text: string }[]
+  /** Rep overrides of generated document text, keyed by block id. */
+  documentText?: TextOverrides
   // Sections 02–11 land here in later phases.
   [section: string]: unknown
 }
