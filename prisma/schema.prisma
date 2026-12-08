@@ -36,10 +36,69 @@ model Quote {
   totalCost       Decimal? // last computed grand total, for register list/sort/filter
   specimenTypes   String[] // denormalized for filtering the register
   isExtension     Boolean  @default(false)
+  // Who the quote went to, for price guidance (decisions 2026-12-08, Part 2).
+  // Contact history is keyed on contact *and* company: a person who moves
+  // sponsor starts fresh at the new one.
+  hubspotContactId String?
+  hubspotCompanyId String?
   formData        Json // full nested state: cohorts, specimens, pricing, timeline, etc.
   // — same shape as the prototype's `state` object
+  priceLines      PriceLine[]
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+
+  @@index([hubspotCompanyId])
+  @@index([hubspotContactId, hubspotCompanyId])
+}
+
+enum CollectionType {
+  PROSPECTIVE
+  RETROSPECTIVE
+}
+
+/// One priced line on a quote. Decisions 2026-12-08, Part 1.
+///
+/// A quote's pricing is a list of these; there are no pricing modes. A line
+/// with a quantity contributes rate × quantity to the total. A line with no
+/// quantity is a printed rate only and contributes nothing — except a
+/// "flat fee" line, whose amount is its rate. The total is always the sum of
+/// the line amounts. Credits are negative rates.
+///
+/// Relational rather than inside formData so price guidance can query lines
+/// across quotes.
+model PriceLine {
+  id       String   @id @default(cuid())
+  quoteId  String
+  quote    Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  position Int // display order on the document
+  label    String // free text; what prints on the sponsor document
+  rate     Decimal  @db.Decimal(12, 2)
+  unit     String // subject | case | tissue | block | tube | shipment | callback | flat fee | ...
+  quantity Int? // null = rate only
+
+  // What the line applies to, if anything: a cohort, an indication, a
+  // specimen, or the whole quote. appliesToRef names the cohort/specimen key
+  // inside formData.
+  appliesToKind String?
+  appliesToRef  String?
+
+  // --- Line details: internal only, filled from the quote's own sections ---
+  indication     String?
+  stage          String?
+  /// [{ type, amount, amountUnit, deliveredForm }] — the biospecimen bundle
+  specimens      Json?
+  collectionType CollectionType?
+  timepoints     Int?
+  clinicalData   String?
+  /// Normalised indication + bundle + collection type + unit, so lines for
+  /// the same product match across quotes. Built by lib/pricing/bundleKey.
+  bundleKey      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([quoteId, position])
+  @@index([bundleKey])
 }
 
 // --- Shared/growing tables — multi-user, cross-quote (the prototype's window.storage keys) ---

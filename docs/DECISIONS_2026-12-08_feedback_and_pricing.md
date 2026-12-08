@@ -212,7 +212,7 @@ per line": indentation in the text becomes a nested bullet. Still free text.
 | 12-03 | A free-text "Additional terms / Credit usage" section for anything that fits nowhere else. |
 | 10-20 | IRB and ICF documentation as a report option. |
 | 10-21 | MT Group logo and contact info on the quote document (Josh). |
-| 10-28 | "Need a callback section." **Open** — anchored to the whole page of an MS / anti-CD20 quote with no further context. Ask Heather before building. |
+| 10-28 | "Need a callback section." Defined by John — see **Callbacks** below. |
 
 **8. Internal draft mistaken for the sponsor copy**
 
@@ -222,7 +222,50 @@ per line": indentation in the text becomes a nested bullet. Still free text.
 
 ---
 
+### Callbacks
+
+A callback is going back to an already-enrolled subject for something more.
+John's four cases:
+
+1. **Additional specimen** — more blood, or another specimen type.
+2. **Longitudinal specimen** — a later timepoint from the same subject.
+3. **Sponsor-selected subject** — the sponsor picks a particular subject and
+   wants more from them.
+4. **Additional clinical data** — follow-up data on a subject, no specimen.
+
+Build it as an **optional section** on the quote: which kind(s), what is
+collected (reusing the biospecimen and clinical-data components), how many
+callbacks, and any conditions (subject must re-consent; not every subject will
+be reachable). Pricing is ordinary price lines with unit **callback**, so it
+appears in price guidance like any other line.
+
+Callbacks also appear as **their own deals** in HubSpot ("BMS: MT4095 & MT4087
+call backs - blood"), much like extensions. A callback-only quote should
+therefore be startable from the parent study, carrying its MT number, the way
+the extension track is. Treat that as the same mechanism as extensions, not a
+third track.
+
+---
+
+## Part 4 — Build decisions (decided)
+
+- **Quote builder first; feasibility later.** John: "We're not ready with
+  feasibility." This reverses the order in `ARCHITECTURE_feasibility_and_quotes.md`
+  for scheduling only. The shared study-design sections are still built as
+  reusable components so feasibility can use them later without a rewrite.
+- **No backfill of past quotes.** Price guidance starts empty and fills as reps
+  use the builder. The panel must read sensibly with no history ("No earlier
+  quotes for this bundle yet").
+- **Sign-in with MT Group Microsoft 365 accounts** (Microsoft Entra ID), not
+  magic-link email. No email-sending service is needed. Allowlist by tenant;
+  first user John Kibler.
+- **Hosting on MT Group's own server, set up by Marius**, as in
+  `DEPLOYMENT.md`. Login must be in place before the DNS record goes live.
+- **Logo**: `public/brand/mtg-logo.jpg` (2000×700). Prints on the sponsor
+  document with MT Group contact details.
+
 ## Open questions
 
-- What "callback section" means (Heather).
 - Whether to add the internal per-contact pricing note.
+- The MT Group contact block for the document header/footer (address, phone,
+  website) — needs the exact text.

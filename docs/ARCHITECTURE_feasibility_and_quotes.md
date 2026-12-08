@@ -97,6 +97,10 @@ intake form" and becomes "the shared study-design sections."**
 | 6 | Docx | Pricing & validation logic |
 | 7+ | | HubSpot, docx generation, shared data, auth — unchanged |
 
+> **Superseded for scheduling, 2026-12-08:** the quote builder is built first
+> and feasibility later — see `DECISIONS_2026-12-08_feedback_and_pricing.md`
+> Part 4. The shared sections are still built as reusable components.
+
 Feasibility going first is deliberate: it is the simpler document, it comes
 first in the real business process, and it exercises the shared sections before
 pricing complexity lands on top of them. It is not a detour — it is the same
