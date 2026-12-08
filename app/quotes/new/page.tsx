@@ -1,5 +1,6 @@
 import { requireUser } from '@/lib/session'
 import Link from 'next/link'
+import { hubspotEnabled } from '@/lib/hubspot'
 
 import { QuoteForm } from '@/components/quotes/QuoteForm'
 import { prisma } from '@/lib/db'
@@ -68,7 +69,7 @@ export default async function NewQuotePage({ searchParams }: PageProps<'/quotes/
         </p>
       )}
       {!from && <div className="mb-6" />}
-      <QuoteForm reps={reps} initial={initial} />
+      <QuoteForm hubspot={hubspotEnabled()} reps={reps} initial={initial} />
     </main>
   )
 }

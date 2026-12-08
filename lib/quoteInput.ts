@@ -19,6 +19,9 @@ export type QuoteInput = {
   isExtension: boolean
   hubspotDealName?: string | null
   sponsorContactEmail: string | null
+  hubspotDealId: string | null
+  hubspotCompanyId: string | null
+  hubspotContactId: string | null
   // Prisma types JSON columns as InputJsonValue, which no interface with an
   // index signature satisfies structurally. Cast at the boundary below.
   formData: Prisma.InputJsonValue
@@ -112,6 +115,9 @@ export function parseQuoteInput(body: unknown): ParseResult {
       isExtension: raw.isExtension === true,
       hubspotDealName,
       sponsorContactEmail,
+      hubspotDealId: str(formData.header?.hubspotDealId) || null,
+      hubspotCompanyId: str(formData.header?.hubspotCompanyId) || null,
+      hubspotContactId: str(formData.header?.hubspotContactId) || null,
       formData: formData as Prisma.InputJsonValue,
       quoteNumber: buildQuoteNumber({
         sponsorAcronym,

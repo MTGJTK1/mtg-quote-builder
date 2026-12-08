@@ -103,6 +103,10 @@ export type QuoteFormData = {
     sponsorContactName?: string
     sponsorContactEmail?: string
     hubspotDealName?: string
+    /** Filled by the §01 HubSpot lookup; copied to Quote columns on save. */
+    hubspotDealId?: string
+    hubspotCompanyId?: string
+    hubspotContactId?: string
     validity?: string
     serviceTypes?: string[]
     sponsorSelectedCases?: string

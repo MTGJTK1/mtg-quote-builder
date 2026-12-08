@@ -1,5 +1,6 @@
 import { requireUser } from '@/lib/session'
 import Link from 'next/link'
+import { hubspotEnabled } from '@/lib/hubspot'
 import { notFound } from 'next/navigation'
 
 import { QuoteForm } from '@/components/quotes/QuoteForm'
@@ -67,7 +68,7 @@ export default async function EditQuotePage({
         </p>
       </div>
 
-      <QuoteForm reps={reps} initial={initial} quoteId={id} />
+      <QuoteForm hubspot={hubspotEnabled()} reps={reps} initial={initial} quoteId={id} />
     </main>
   )
 }

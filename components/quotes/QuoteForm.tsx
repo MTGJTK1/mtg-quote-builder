@@ -7,7 +7,9 @@ import { useId, useMemo, useState } from 'react'
 import { CohortsSection } from '@/components/sections/03-Cohorts'
 import { BiospecimensSection, emptySpecimens } from '@/components/sections/05-Biospecimens'
 import { DocumentTextEditor } from '@/components/quotes/DocumentTextEditor'
+import { DealLookup } from '@/components/quotes/DealLookup'
 import { PriceLinesEditor } from '@/components/quotes/PriceLinesEditor'
+import type { DealDetail } from '@/lib/hubspot'
 import {
   CallbacksSection,
   ClinicalDataSection,
@@ -63,10 +65,13 @@ export function QuoteForm({
   reps,
   initial,
   quoteId,
+  hubspot = false,
 }: {
   reps: Rep[]
   initial: QuoteFormValues
   quoteId?: string
+  /** Whether the server has a HubSpot token (lib/hubspot.ts). */
+  hubspot?: boolean
 }) {
   const router = useRouter()
   const [values, setValues] = useState<QuoteFormValues>(initial)
@@ -83,6 +88,33 @@ export function QuoteForm({
       ...v,
       formData: { ...v.formData, header: { ...v.formData.header, [key]: value } },
     }))
+  }
+
+  /** Fills from the HubSpot deal, but only what the rep has left blank. */
+  function fillFromDeal(deal: DealDetail) {
+    setValues((v) => {
+      const h = v.formData.header ?? {}
+      const blank = (s: string | undefined) => !s?.trim()
+      return {
+        ...v,
+        hubspotDealName: deal.name,
+        client: blank(v.client) && deal.company ? deal.company.name : v.client,
+        sponsorAcronym: blank(v.sponsorAcronym) && deal.acronym ? deal.acronym : v.sponsorAcronym,
+        formData: {
+          ...v.formData,
+          header: {
+            ...h,
+            hubspotDealId: deal.id,
+            hubspotCompanyId: deal.company?.id,
+            hubspotContactId: deal.contact?.id,
+            sponsorContactName:
+              blank(h.sponsorContactName) && deal.contact ? deal.contact.name : h.sponsorContactName,
+            sponsorContactEmail:
+              blank(h.sponsorContactEmail) && deal.contact ? deal.contact.email : h.sponsorContactEmail,
+          },
+        },
+      }
+    })
   }
 
   function setFormData<K extends string>(key: K, value: unknown) {
@@ -169,6 +201,7 @@ export function QuoteForm({
       )}
 
       <Section number="01" title="Quote header">
+        {hubspot && <DealLookup onPick={fillFromDeal} />}
         <label className="mb-5 flex items-center gap-2.5 text-sm">
           <input
             type="checkbox"
