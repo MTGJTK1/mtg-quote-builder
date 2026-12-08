@@ -301,7 +301,7 @@ export function TimelineSection({
       <Text label="Blackout delivery days" value={value.blackouts}
         placeholder="e.g. no subjects in January; lab closed 20 Dec – 2 Jan, or leave blank" onChange={(blackouts) => set({ blackouts })} />
       <p className="text-xs opacity-60">
-        To leave the whole timeline off the quote, choose &ldquo;Don&apos;t print&rdquo; for Study Timeline under Quote wording.
+        To leave the whole timeline off the quote, choose &ldquo;Don&apos;t print&rdquo; for Timeline under Quote wording.
       </p>
 
       <h3 className="mt-2 text-sm font-semibold">Shipping</h3>

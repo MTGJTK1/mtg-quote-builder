@@ -24,5 +24,5 @@ export const PAYMENT_TERMS =
   'Payment terms are net 30 days. Invoices will be submitted the month after biospecimen deliveries.'
 
 export function preparerLine(name: string, email: string): string {
-  return `This Quote is prepared and approved by ${name} (${email}). By issuing a Purchase Order and signing this Quote, you are accepting this Quote’s terms and conditions.`
+  return `This Quote is prepared and approved by ${name} (${email}). By issuing a Purchase Order and signing this Quote, you are accepting the terms and conditions.`
 }

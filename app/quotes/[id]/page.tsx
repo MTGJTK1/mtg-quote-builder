@@ -48,7 +48,15 @@ export default async function EditQuotePage({
           className="mt-3 inline-block rounded-md border border-black/15 px-3 py-1.5 text-sm dark:border-white/20"
         >
           Sponsor view
-        </Link>
+        </Link>{' '}
+        {/* A plain <a>: a file download, not a page navigation. */}
+        <a
+          href={`/api/quotes/${id}/docx`}
+          className="mt-3 inline-block rounded-md border border-black/15 px-3 py-1.5 text-sm dark:border-white/20"
+        >
+          Download Word (.docx)
+        </a>
+        <p className="mt-1 text-xs opacity-40">Downloads the last saved version — save first.</p>
       </div>
 
       <QuoteForm reps={reps} initial={initial} quoteId={id} />

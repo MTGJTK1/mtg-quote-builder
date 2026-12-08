@@ -226,7 +226,7 @@ export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
   // design-unchanged extension, where the section is not asked.
   const minimalExtension = v.isExtension && header.designChanged === false
   add({
-    id: 'body.timeline', label: 'Study Timeline', part: 'body', editable: true,
+    id: 'body.timeline', label: 'Timeline', part: 'body', editable: true,
     lines: [minimalExtension ? '' : timelineText(v.formData.timeline, v.formData.cohorts ?? [])],
   })
   add({
@@ -246,7 +246,7 @@ export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
   // ---- pricing
   const lines = parsedPriceLines(v.priceLines)
   add({
-    id: 'pricing.rates', label: 'Biospecimens & Data', part: 'pricing', editable: true,
+    id: 'pricing.rates', label: 'Biospecimen & Data Costs', part: 'pricing', editable: true,
     // Rates only. One-off amounts (setup fee, PO allocation, credit) are not
     // rates; they appear in the Total Study Cost breakdown below.
     lines: lines.filter((p) => !isFlatFee(p.values.unit)).map(rateLine),
@@ -258,7 +258,7 @@ export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
   })
   const total = quoteTotal(lines.map((p) => p.input))
   add({
-    id: 'pricing.total', label: 'Total Study Cost', part: 'pricing', editable: true,
+    id: 'pricing.total', label: 'Total Study Costs', part: 'pricing', editable: true,
     lines: counted.length
       ? [
           // The real quotes list each addend, then the total (spec §3).

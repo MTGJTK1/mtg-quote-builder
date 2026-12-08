@@ -45,6 +45,9 @@ export default async function SponsorPreviewPage({
         <Link href={`/quotes/${id}`} className="opacity-60 underline-offset-4 hover:underline">
           ← Back to editing
         </Link>
+        <a href={`/api/quotes/${id}/docx`} className="underline underline-offset-4">
+          Download Word (.docx)
+        </a>
         <span className="ml-auto rounded-full border border-black/15 px-3 py-1 text-xs dark:border-white/20">
           Sponsor view — what the sponsor receives. No internal figures.
         </span>
