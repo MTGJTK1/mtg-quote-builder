@@ -301,6 +301,8 @@ quote before considering formatting "done."** Rules below were derived that way.
   cost shown as reference only.
 - **A live "composed summary" preview box in Timeline.** Inconsistent with every
   other section; removed.
+  *2026-12-08:* still reverted. Per-indication prices are now price lines with
+  an indication attached — see `DECISIONS_2026-12-08_feedback_and_pricing.md`.
 - **Global single confirmedPrice field.** Replaced with per-specimen-type pricing,
   numbered to match §05.
 
@@ -2432,3 +2434,11 @@ Four items.
   `PAYMENT_TERMS_DEFAULT`.
 - **A subcohort count says what it counts** (item 4): *"1a. stage I-II (3
   subjects)"*, and *"(3 additional subjects)"* on an extension.
+
+## §41 — Real-quote review and the pricing model, 2026-12-08
+
+Recorded in its own file: `docs/DECISIONS_2026-12-08_feedback_and_pricing.md`.
+Pricing becomes a list of price lines (no modes); each line carries structured
+details that feed a three-tier price-guidance panel; every generated document
+block gains a rep override. It overrides §40 item 2 (a blank count no longer
+means the rate is the whole line — that is the "flat fee" unit now).

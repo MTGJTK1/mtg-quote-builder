@@ -22,6 +22,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - `docs/FEASIBILITY_spec_draft.md` — the feasibility form mapped against the
   quote sections, and why feasibility is two halves (request out, responses
   back) with only the first half existing today.
+- `docs/DECISIONS_2026-12-08_feedback_and_pricing.md` — the price-line model,
+  price guidance, and the consolidated rep feedback from real draft quotes.
+  Overrides earlier spec sections where they disagree.
 
 Both are the source of truth. When the spec and an assumption disagree, the
 spec wins.
