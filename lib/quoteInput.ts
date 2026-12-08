@@ -3,6 +3,7 @@ import Decimal from 'decimal.js'
 import { Prisma } from '@/lib/generated/prisma/client'
 
 import { isFlatFee, quoteTotal } from './pricing'
+import { lineDetails } from './priceLineDetails'
 import { QUOTE_STATUS_VALUES, buildQuoteNumber, type QuoteFormData } from './quotes'
 
 export type QuoteInput = {
@@ -16,6 +17,7 @@ export type QuoteInput = {
   totalCost: Prisma.Decimal | null
   isExtension: boolean
   hubspotDealName?: string | null
+  sponsorContactEmail: string | null
   // Prisma types JSON columns as InputJsonValue, which no interface with an
   // index signature satisfies structurally. Cast at the boundary below.
   formData: Prisma.InputJsonValue
@@ -29,6 +31,13 @@ export type PriceLineData = {
   rate: string
   unit: string
   quantity: number | null
+  appliesToKind: string | null
+  appliesToRef: string | null
+  indicationOverride: string | null
+  indication: string | null
+  specimens: Prisma.InputJsonValue
+  collectionType: 'PROSPECTIVE' | 'RETROSPECTIVE' | null
+  bundleKey: string | null
 }
 
 export type ParseResult =
@@ -76,14 +85,15 @@ export function parseQuoteInput(body: unknown): ParseResult {
 
   // Money is Decimal, never a JS float — see AGENTS.md. The total is not an
   // input: it is always the sum of the price lines (decisions 2026-12-08).
-  const priceLines = parsePriceLines(raw.priceLines, errors)
+  const formData = (raw.formData ?? {}) as QuoteFormData
+  const priceLines = parsePriceLines(raw.priceLines, formData, errors)
   const totalCost = new Prisma.Decimal(quoteTotal(priceLines).toFixed(2))
 
   if (errors.length > 0) return { ok: false, errors }
 
   const sponsorAcronym = str(raw.sponsorAcronym) || null
   const hubspotDealName = str(raw.hubspotDealName) || null
-  const formData = (raw.formData ?? {}) as QuoteFormData
+  const sponsorContactEmail = str(formData.header?.sponsorContactEmail).toLowerCase() || null
 
   return {
     ok: true,
@@ -99,6 +109,7 @@ export function parseQuoteInput(body: unknown): ParseResult {
       totalCost,
       isExtension: raw.isExtension === true,
       hubspotDealName,
+      sponsorContactEmail,
       formData: formData as Prisma.InputJsonValue,
       quoteNumber: buildQuoteNumber({
         sponsorAcronym,
@@ -115,7 +126,7 @@ export function parseQuoteInput(body: unknown): ParseResult {
  * empty starter row never blocks a save. Errors name the line by its number
  * on screen, in §10.
  */
-function parsePriceLines(value: unknown, errors: string[]): PriceLineData[] {
+function parsePriceLines(value: unknown, formData: QuoteFormData, errors: string[]): PriceLineData[] {
   if (!Array.isArray(value)) return []
   const out: PriceLineData[] = []
   value.forEach((row, i) => {
@@ -149,7 +160,28 @@ function parsePriceLines(value: unknown, errors: string[]): PriceLineData[] {
     }
 
     if (rate) {
-      out.push({ position: out.length, label, rate: rate.toFixed(2), unit, quantity })
+      // Line details are derived here, on the server, from the same helper
+      // the form shows them with — the rep never tags a line by hand.
+      const appliesTo = str(r.appliesTo)
+      const indicationOverride = str(r.indication) || null
+      const d = lineDetails(
+        { label, rate: rateRaw, unit, quantity: qtyRaw, appliesTo, indication: indicationOverride ?? '' },
+        formData,
+      )
+      out.push({
+        position: out.length,
+        label,
+        rate: rate.toFixed(2),
+        unit,
+        quantity,
+        appliesToKind: appliesTo === 'quote' ? 'quote' : d.appliesToKind ? (appliesTo ? 'cohort' : 'cohort-auto') : null,
+        appliesToRef: d.appliesToRef,
+        indicationOverride,
+        indication: d.indication,
+        specimens: d.specimens as Prisma.InputJsonValue,
+        collectionType: d.collectionType,
+        bundleKey: d.bundleKey,
+      })
     }
   })
   return out

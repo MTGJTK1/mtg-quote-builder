@@ -17,6 +17,13 @@ export type PriceLineValues = {
   unit: string
   /** Blank = a printed rate only (decisions 2026-12-08, Part 1). */
   quantity: string
+  /**
+   * Which cohort this line prices: a cohort id, 'quote' for the whole quote,
+   * or blank to let lib/priceLineDetails.ts work it out from the label.
+   */
+  appliesTo?: string
+  /** Overrides the indication taken from the cohort, for price history. */
+  indication?: string
 }
 
 export function emptyPriceLine(): PriceLineValues {

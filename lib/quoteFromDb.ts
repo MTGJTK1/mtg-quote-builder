@@ -29,6 +29,10 @@ export async function loadQuoteValues(id: string) {
           rate: l.rate.toFixed(2),
           unit: l.unit,
           quantity: l.quantity == null ? '' : String(l.quantity),
+          // An auto-matched cohort is re-derived on load, so renaming the
+          // label still re-matches; only the rep's own pick is kept.
+          appliesTo: l.appliesToKind === 'quote' ? 'quote' : l.appliesToKind === 'cohort' ? (l.appliesToRef ?? '') : '',
+          indication: l.indicationOverride ?? '',
         }))
       : [emptyPriceLine()],
     specimenTypes: quote.specimenTypes,

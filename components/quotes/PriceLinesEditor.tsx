@@ -3,19 +3,18 @@
 import Decimal from 'decimal.js'
 import { useId } from 'react'
 
+import { formatMoney } from '@/lib/money'
+import { describeDetails, lineCohort, lineDetails } from '@/lib/priceLineDetails'
 import { emptyPriceLine, type PriceLineValues } from '@/lib/quoteFormValues'
 import { FLAT_FEE, PRICE_UNITS, isFlatFee, lineAmount, quoteTotal } from '@/lib/pricing'
+import type { QuoteFormData } from '@/lib/quotes'
+
+import { PriceGuidance } from './PriceGuidance'
 
 const field =
   'w-full rounded-md border border-black/15 bg-transparent px-3 py-2 text-sm outline-none focus:border-black/50 dark:border-white/20 dark:focus:border-white/50'
 
-/** US dollars from a Decimal, without going through a JS float. */
-export function formatMoney(d: Decimal): string {
-  const neg = d.isNegative()
-  const [whole, cents] = d.abs().toFixed(2).split('.')
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-  return `${neg ? '−' : ''}$${grouped}.${cents}`
-}
+export { formatMoney }
 
 /** A line as pricing.ts sees it, or null while the rep is still typing. */
 function toInput(l: PriceLineValues) {
@@ -40,10 +39,18 @@ function toInput(l: PriceLineValues) {
 export function PriceLinesEditor({
   lines,
   onChange,
+  formData,
+  client,
+  quoteId,
 }: {
   lines: PriceLineValues[]
   onChange: (lines: PriceLineValues[]) => void
+  formData: QuoteFormData
+  client: string
+  quoteId?: string
 }) {
+  const cohorts = (formData.cohorts ?? []).filter((c) => c.name.trim())
+  const contactEmail = formData.header?.sponsorContactEmail ?? ''
   const baseId = useId()
 
   function update(i: number, patch: Partial<PriceLineValues>) {
@@ -171,6 +178,18 @@ export function PriceLinesEditor({
                   aria-label={`Remove line ${i + 1}`}>Remove</button>
               </span>
             </div>
+            {!flat && (
+              <LineDetailsBox
+                id={id}
+                line={line}
+                formData={formData}
+                cohorts={cohorts}
+                client={client}
+                contactEmail={contactEmail}
+                quoteId={quoteId}
+                onChange={(patch) => update(i, patch)}
+              />
+            )}
           </fieldset>
         )
       })}
@@ -188,6 +207,77 @@ export function PriceLinesEditor({
           {anyUnparsed && <span className="ml-2 text-xs opacity-60">(some lines not yet counted)</span>}
         </p>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Internal line details (decisions 2026-12-08, Part 2): filled in from §03
+ * and §05, shown so the rep can correct an unusual line, and the price
+ * history for the same bundle. Never printed.
+ */
+function LineDetailsBox({
+  id,
+  line,
+  formData,
+  cohorts,
+  client,
+  contactEmail,
+  quoteId,
+  onChange,
+}: {
+  id: string
+  line: PriceLineValues
+  formData: QuoteFormData
+  cohorts: { id: string; name: string }[]
+  client: string
+  contactEmail: string
+  quoteId?: string
+  onChange: (patch: Partial<PriceLineValues>) => void
+}) {
+  const d = lineDetails(line, formData)
+  const auto = lineCohort({ ...line, appliesTo: '' }, formData.cohorts ?? [])
+  return (
+    <div className="grid gap-3 border-t border-black/10 pt-3 sm:col-span-4 dark:border-white/15">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label htmlFor={`${id}-applies`} className="mb-1 block text-xs font-medium">
+            Prices <span className="font-normal opacity-50">(internal)</span>
+          </label>
+          <select
+            id={`${id}-applies`}
+            className={field}
+            value={line.appliesTo ?? ''}
+            onChange={(e) => onChange({ appliesTo: e.target.value })}
+          >
+            <option value="">
+              {auto ? `Worked out from the label: ${auto.name}` : 'Worked out from the label (no cohort matched)'}
+            </option>
+            {cohorts.map((c, n) => (
+              <option key={c.id} value={c.id}>
+                Cohort {n + 1}: {c.name}
+              </option>
+            ))}
+            <option value="quote">The whole quote, not one cohort</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor={`${id}-indication`} className="mb-1 block text-xs font-medium">
+            Indication for price history <span className="font-normal opacity-50">(internal)</span>
+          </label>
+          <input
+            id={`${id}-indication`}
+            className={field}
+            value={line.indication ?? ''}
+            onChange={(e) => onChange({ indication: e.target.value })}
+            placeholder={lineCohort(line, formData.cohorts ?? [])?.name || 'e.g. CRC'}
+          />
+        </div>
+      </div>
+      <p className="text-xs opacity-70">
+        <span className="font-medium">Tracked as:</span> {describeDetails(d, line.unit)}
+      </p>
+      <PriceGuidance bundleKey={d.bundleKey} client={client} contactEmail={contactEmail} quoteId={quoteId} />
     </div>
   )
 }

@@ -412,6 +412,9 @@ export function QuoteForm({
         <PriceLinesEditor
           lines={values.priceLines}
           onChange={(lines) => set('priceLines', lines)}
+          formData={values.formData}
+          client={values.client}
+          quoteId={quoteId}
         />
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <Field label="Status">

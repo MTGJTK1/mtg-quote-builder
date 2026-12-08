@@ -41,6 +41,9 @@ model Quote {
   // sponsor starts fresh at the new one.
   hubspotContactId String?
   hubspotCompanyId String?
+  /// Lower-cased sponsor contact email: the contact key for price guidance
+  /// until HubSpot contact ids are filled in.
+  sponsorContactEmail String?
   formData        Json // full nested state: cohorts, specimens, pricing, timeline, etc.
   // — same shape as the prototype's `state` object
   priceLines      PriceLine[]
@@ -49,6 +52,7 @@ model Quote {
 
   @@index([hubspotCompanyId])
   @@index([hubspotContactId, hubspotCompanyId])
+  @@index([client, sponsorContactEmail])
 }
 
 enum CollectionType {
@@ -79,8 +83,11 @@ model PriceLine {
   // What the line applies to, if anything: a cohort, an indication, a
   // specimen, or the whole quote. appliesToRef names the cohort/specimen key
   // inside formData.
+  /// cohort (the rep picked it) | cohort-auto (matched from the label) | quote
   appliesToKind String?
   appliesToRef  String?
+  /// The rep's indication, when it differs from the cohort description.
+  indicationOverride String?
 
   // --- Line details: internal only, filled from the quote's own sections ---
   indication     String?
