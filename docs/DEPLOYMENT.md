@@ -118,7 +118,7 @@ sudo systemctl restart studybuilder
     AUTH_MICROSOFT_ENTRA_ID_ID=...            # Entra app registration (checklist §3)
     AUTH_MICROSOFT_ENTRA_ID_SECRET=...
     AUTH_MICROSOFT_ENTRA_ID_ISSUER=https://login.microsoftonline.com/<tenant-id>/v2.0
-    AUTH_SECRET=...                           # openssl rand -base64 33
+    AUTH_SECRET=...                           # openssl rand -base64 32
     AUTH_URL=https://studybuilderbd.mtgroupbio.com
 
 The step-by-step for getting each value is
