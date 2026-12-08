@@ -8,6 +8,14 @@ import { CohortsSection } from '@/components/sections/03-Cohorts'
 import { BiospecimensSection, emptySpecimens } from '@/components/sections/05-Biospecimens'
 import { DocumentTextEditor } from '@/components/quotes/DocumentTextEditor'
 import { PriceLinesEditor } from '@/components/quotes/PriceLinesEditor'
+import {
+  CallbacksSection,
+  ClinicalDataSection,
+  ReportsSection,
+  TimelineSection,
+  TimepointsSection,
+} from '@/components/sections/StudySections'
+import { draftSummary } from '@/lib/document/sponsorQuote'
 import { composeSponsorQuote } from '@/lib/document/sponsorQuote'
 import { orderedSpecimens } from '@/lib/specimens'
 import type { QuoteFormValues, Rep } from '@/lib/quoteFormValues'
@@ -86,6 +94,11 @@ export function QuoteForm({
 
   const header = values.formData.header ?? {}
   const serviceTypes = header.serviceTypes ?? []
+  const retrospectiveOnly = serviceTypes.length === 1 && serviceTypes[0] === 'Retrospective'
+  const specimenTypesTicked = values.formData.specimens?.types ?? []
+  // Daily/weekly caps and receiving days only matter for fresh collections.
+  const collectsFresh =
+    !retrospectiveOnly && ['Fresh tissue', 'Whole blood', 'Urine'].some((t) => specimenTypesTicked.includes(t))
 
   function toggleServiceType(type: string) {
     setHeader(
@@ -358,11 +371,20 @@ export function QuoteForm({
         />
       </Section>
 
+      {!retrospectiveOnly && (
+        <Section number="04" title="Collection timepoints">
+          <TimepointsSection
+            value={values.formData.timepoints ?? {}}
+            onChange={(t) => setFormData('timepoints', t)}
+          />
+        </Section>
+      )}
+
       <Section number="05" title="Biospecimens">
         <BiospecimensSection
           data={values.formData.specimens ?? emptySpecimens()}
           cohorts={values.formData.cohorts ?? []}
-          retrospectiveOnly={serviceTypes.length === 1 && serviceTypes[0] === 'Retrospective'}
+          retrospectiveOnly={retrospectiveOnly}
           onChange={(specimens) =>
             setValues((v) => ({
               ...v,
@@ -374,11 +396,36 @@ export function QuoteForm({
         />
       </Section>
 
+      <Section number="07" title="Clinical data">
+        <ClinicalDataSection
+          value={values.formData.clinicalData ?? {}}
+          onChange={(cd) => setFormData('clinicalData', cd)}
+        />
+      </Section>
+
+      <Section number="08" title="Reports">
+        <ReportsSection value={values.formData.reports ?? {}} onChange={(r) => setFormData('reports', r)} />
+      </Section>
+
+      <Section number="09" title="Timeline & logistics">
+        <TimelineSection
+          value={values.formData.timeline ?? {}}
+          onChange={(t) => setFormData('timeline', t)}
+          cohorts={values.formData.cohorts ?? []}
+          client={values.client}
+          collectsFresh={collectsFresh}
+        />
+      </Section>
+
+      <Section number="12" title="Callbacks">
+        <CallbacksSection value={values.formData.callbacks ?? {}} onChange={(c) => setFormData('callbacks', c)} />
+      </Section>
+
       <Section number="06" title="Quote name">
         <Field
           label="Quote name"
           required
-          hint="Auto-drafting from population and specimens arrives in Phase 3."
+          hint="Free text — name it the way the team would say it. It ends the quote number."
         >
           {(id) => (
             <input
@@ -390,7 +437,11 @@ export function QuoteForm({
             />
           )}
         </Field>
-        <Field label="Summary" className="mt-4" hint="Prints as the quote's opening paragraph.">
+        <Field
+          label="Summary"
+          className="mt-4"
+          hint="Prints as the quote's opening paragraph. Leave it blank to print the draft shown."
+        >
           {(id) => (
             <textarea
               id={id}
@@ -403,6 +454,7 @@ export function QuoteForm({
                   summaryText: e.target.value,
                 })
               }
+              placeholder={draftSummary(values) || 'Fills in once cohorts and biospecimens are entered.'}
             />
           )}
         </Field>

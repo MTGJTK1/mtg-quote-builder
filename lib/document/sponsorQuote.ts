@@ -18,6 +18,23 @@ import { VALIDITY_OPTIONS, buildQuoteNumber, cohortCount, unitWord, wholeNumber 
 import type { DocBlock, RichPart } from './blocks'
 import { flattenBullets, parseBullets } from './bullets'
 import { specimenRows } from './specimenText'
+import { orderedSpecimens, specimenProse } from '@/lib/specimens'
+import {
+  callbackParts,
+  clinicalDataParts,
+  reportLines,
+  shippingExtraLines,
+  timelineText,
+} from '@/lib/studyDesign'
+
+/** The plain-text form of rich content, used for overrides and .docx fallbacks. */
+function richLines(rich: RichPart[]): string[] {
+  return rich.flatMap((r) =>
+    r.kind === 'bullets'
+      ? flattenBullets(r.items).map((b) => `${'  '.repeat(b.depth)}• ${b.text}`)
+      : [r.text],
+  )
+}
 
 /** "$1,650" for whole dollars, "$1,650.50" otherwise — as the real quotes print. */
 export function docMoney(d: Decimal): string {
@@ -70,6 +87,30 @@ function rateLine(p: ParsedLine): string {
   return `${docMoney(p.input.rate)}${unit}${label ? ` (${label})` : ''}`
 }
 
+/**
+ * The summary the builder drafts when the rep leaves §06 blank — real-quote
+ * phrasing (port notes §06). Extensions get the extension paragraph.
+ */
+export function draftSummary(v: QuoteFormValues): string {
+  const h = v.formData.header ?? {}
+  if (v.isExtension) {
+    const mt = h.parentMtNumber?.trim()
+    const quote = h.originalStudyQuote?.trim()
+    const po = h.originalStudyPo?.trim()
+    return (
+      `This study is an extension to ${mt ? `the ${mt} study` : 'the original study'} that was quoted under ` +
+      `"${quote || 'the original quote'}"${po ? ` and ordered under "${po}"` : ''}. ` +
+      'All study design elements remain the same except as noted below (pricing repeated for clarity).'
+    )
+  }
+  const sp = v.formData.specimens
+  const specs = sp ? orderedSpecimens(sp.types).map((s) => specimenProse(s, sp.detail[s.name])) : []
+  const pop = (v.formData.cohorts ?? []).map((c) => c.name.trim()).filter(Boolean)
+  if (!specs.length && !pop.length) return ''
+  const and = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+  return `The goal of this study is to collect and evaluate ${and(specs) || 'biospecimens'} from ${and(pop) || 'study'} subjects.`
+}
+
 type Draft = Omit<DocBlock, 'lines'> & { lines: (string | undefined | null | false)[] }
 
 export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
@@ -112,7 +153,7 @@ export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
   // ---- body
   add({
     id: 'body.summary', label: 'Summary', part: 'body', editable: true,
-    lines: [(v.formData.summary?.summaryText ?? '').trim()],
+    lines: [(v.formData.summary?.summaryText ?? '').trim() || draftSummary(v)],
   })
   const services = header.serviceTypes ?? []
   add({
@@ -161,11 +202,7 @@ export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
       part: 'body',
       editable: false,
       rich,
-      lines: rich.flatMap((r) =>
-        r.kind === 'bullets'
-          ? flattenBullets(r.items).map((b) => `${'  '.repeat(b.depth)}• ${b.text}`)
-          : [r.text],
-      ),
+      lines: richLines(rich),
     })
   })
 
@@ -174,7 +211,28 @@ export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
   add({ id: 'body.minimumWeight', label: 'Minimum Weight', part: 'body', editable: true, lines: sp.minimumWeight })
   add({ id: 'body.biospecimens', label: 'Biospecimens', part: 'body', editable: true, lines: sp.biospecimens })
   add({ id: 'body.processing', label: 'Processing', part: 'body', editable: true, lines: sp.processing })
-  add({ id: 'body.shipping', label: 'Shipping & Handling', part: 'body', editable: true, lines: sp.shipping })
+
+  // ---- §07 clinical data, §08 reports, §12 callbacks, §09 timeline
+  const cd = clinicalDataParts(v.formData.clinicalData)
+  if (cd.length) {
+    blocks.push({ id: 'body.clinicalData', label: 'Clinical Data', part: 'body', editable: true, rich: cd, lines: richLines(cd) })
+  }
+  add({ id: 'body.reports', label: 'Reports', part: 'body', editable: true, lines: reportLines(v.formData.reports) })
+  const cb = callbackParts(v.formData.callbacks, v.client)
+  if (cb.length) {
+    blocks.push({ id: 'body.callbacks', label: 'Callbacks', part: 'body', editable: true, rich: cb, lines: richLines(cb) })
+  }
+  // Blankable as a whole by the block's "Don't print" (12-03); never on a
+  // design-unchanged extension, where the section is not asked.
+  const minimalExtension = v.isExtension && header.designChanged === false
+  add({
+    id: 'body.timeline', label: 'Study Timeline', part: 'body', editable: true,
+    lines: [minimalExtension ? '' : timelineText(v.formData.timeline, v.formData.cohorts ?? [])],
+  })
+  add({
+    id: 'body.shipping', label: 'Shipping & Handling', part: 'body', editable: true,
+    lines: [...sp.shipping, ...shippingExtraLines(v.formData.timeline, v.client)],
+  })
 
   // Free-text rows for anything that fits nowhere else — credit usage, special
   // terms (Heather, 2026-12-03). Typed directly, so nothing to override.

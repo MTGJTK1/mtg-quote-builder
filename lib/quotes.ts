@@ -1,3 +1,4 @@
+import type { Callbacks, ClinicalData, Reports, Timeline, Timepoints } from './studyDesign'
 import type { TextOverrides } from './document/blocks'
 import type { SpecimensData } from './specimens'
 
@@ -121,6 +122,16 @@ export type QuoteFormData = {
   cohorts?: Cohort[]
   /** §03 — only meaningful with more than one cohort; internal, not printed. */
   allocationNote?: string
+  /** §04 */
+  timepoints?: Timepoints
+  /** §07 */
+  clinicalData?: ClinicalData
+  /** §08 */
+  reports?: Reports
+  /** §09, including the shipping detail printed in Shipping & Handling. */
+  timeline?: Timeline
+  /** §12 */
+  callbacks?: Callbacks
   /** Free-text rows printed in the body: credit usage, special terms. */
   additional?: { label: string; text: string }[]
   /** Rep overrides of generated document text, keyed by block id. */

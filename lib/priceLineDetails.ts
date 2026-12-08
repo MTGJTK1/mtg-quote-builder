@@ -92,11 +92,14 @@ export function lineDetails(line: PriceLineValues, data: QuoteFormData): LineDet
 }
 
 /** One line of plain English for the form: "CRC · plasma + buffy coat · prospective · per subject". */
-export function describeDetails(d: LineDetails, unit: string): string {
+export function describeDetails(d: LineDetails, unit: string, timepoints = 1): string {
   return [
     d.indication ?? 'No indication',
     d.specimens.map((s) => s.deliveredForm || s.type).join(' + ') || 'no specimens',
     d.collectionType ? d.collectionType.toLowerCase() : 'prospective/retrospective not set',
+    timepoints > 1 ? `${timepoints} timepoints` : null,
     `per ${unit}`,
-  ].join(' · ')
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }

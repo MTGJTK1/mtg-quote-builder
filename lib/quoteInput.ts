@@ -4,6 +4,7 @@ import { Prisma } from '@/lib/generated/prisma/client'
 
 import { isFlatFee, quoteTotal } from './pricing'
 import { lineDetails } from './priceLineDetails'
+import { timepointCount } from './studyDesign'
 import { QUOTE_STATUS_VALUES, buildQuoteNumber, type QuoteFormData } from './quotes'
 
 export type QuoteInput = {
@@ -38,6 +39,7 @@ export type PriceLineData = {
   specimens: Prisma.InputJsonValue
   collectionType: 'PROSPECTIVE' | 'RETROSPECTIVE' | null
   bundleKey: string | null
+  timepoints: number
 }
 
 export type ParseResult =
@@ -181,6 +183,7 @@ function parsePriceLines(value: unknown, formData: QuoteFormData, errors: string
         specimens: d.specimens as Prisma.InputJsonValue,
         collectionType: d.collectionType,
         bundleKey: d.bundleKey,
+        timepoints: timepointCount(formData.timepoints),
       })
     }
   })

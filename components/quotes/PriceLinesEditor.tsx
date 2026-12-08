@@ -8,6 +8,7 @@ import { describeDetails, lineCohort, lineDetails } from '@/lib/priceLineDetails
 import { emptyPriceLine, type PriceLineValues } from '@/lib/quoteFormValues'
 import { FLAT_FEE, PRICE_UNITS, isFlatFee, lineAmount, quoteTotal } from '@/lib/pricing'
 import type { QuoteFormData } from '@/lib/quotes'
+import { timepointCount } from '@/lib/studyDesign'
 
 import { PriceGuidance } from './PriceGuidance'
 
@@ -275,7 +276,7 @@ function LineDetailsBox({
         </div>
       </div>
       <p className="text-xs opacity-70">
-        <span className="font-medium">Tracked as:</span> {describeDetails(d, line.unit)}
+        <span className="font-medium">Tracked as:</span> {describeDetails(d, line.unit, timepointCount(formData.timepoints))}
       </p>
       <PriceGuidance bundleKey={d.bundleKey} client={client} contactEmail={contactEmail} quoteId={quoteId} />
     </div>
