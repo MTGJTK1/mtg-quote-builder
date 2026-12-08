@@ -5,14 +5,15 @@ import { useRouter } from 'next/navigation'
 import { useId, useMemo, useState } from 'react'
 
 import { CohortsSection } from '@/components/sections/03-Cohorts'
+import { BiospecimensSection, emptySpecimens } from '@/components/sections/05-Biospecimens'
 import { DocumentTextEditor } from '@/components/quotes/DocumentTextEditor'
 import { PriceLinesEditor } from '@/components/quotes/PriceLinesEditor'
 import { composeSponsorQuote } from '@/lib/document/sponsorQuote'
+import { orderedSpecimens } from '@/lib/specimens'
 import type { QuoteFormValues, Rep } from '@/lib/quoteFormValues'
 import {
   QUOTE_STATUSES,
   SERVICE_TYPES,
-  SPECIMEN_TYPES,
   VALIDITY_OPTIONS,
 } from '@/lib/quotes'
 
@@ -85,15 +86,6 @@ export function QuoteForm({
 
   const header = values.formData.header ?? {}
   const serviceTypes = header.serviceTypes ?? []
-
-  function toggleSpecimen(type: string) {
-    set(
-      'specimenTypes',
-      values.specimenTypes.includes(type)
-        ? values.specimenTypes.filter((t) => t !== type)
-        : [...values.specimenTypes, type],
-    )
-  }
 
   function toggleServiceType(type: string) {
     setHeader(
@@ -367,24 +359,19 @@ export function QuoteForm({
       </Section>
 
       <Section number="05" title="Biospecimens">
-        <PartialNote>
-          Which specimen types this quote covers — that is all this captures
-          today. Storage state, media, tube type, volumes, aliquots and FFPE
-          specs arrive in Phase 3.
-        </PartialNote>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {SPECIMEN_TYPES.map((type) => (
-            <label key={type} className="flex items-center gap-2.5 text-sm">
-              <input
-                type="checkbox"
-                checked={values.specimenTypes.includes(type)}
-                onChange={() => toggleSpecimen(type)}
-                className="size-4"
-              />
-              {type}
-            </label>
-          ))}
-        </div>
+        <BiospecimensSection
+          data={values.formData.specimens ?? emptySpecimens()}
+          cohorts={values.formData.cohorts ?? []}
+          retrospectiveOnly={serviceTypes.length === 1 && serviceTypes[0] === 'Retrospective'}
+          onChange={(specimens) =>
+            setValues((v) => ({
+              ...v,
+              // The register filters on specimenTypes; keep it in step.
+              specimenTypes: orderedSpecimens(specimens.types).map((x) => x.name),
+              formData: { ...v.formData, specimens },
+            }))
+          }
+        />
       </Section>
 
       <Section number="06" title="Quote name">
@@ -543,21 +530,6 @@ export function QuoteForm({
         )}
       </div>
     </form>
-  )
-}
-
-/**
- * Marks a section that renders but only captures part of what it eventually
- * will. Without this the stubs read as broken rather than unfinished.
- */
-function PartialNote({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mb-4 flex flex-wrap items-baseline gap-2 rounded-r-md border-l-[3px] border-black/20 bg-black/[.03] px-3 py-2.5 text-xs opacity-70 dark:border-white/25 dark:bg-white/[.04]">
-      <span className="rounded border border-black/20 px-1.5 py-px text-[10px] font-semibold tracking-widest uppercase dark:border-white/25">
-        Partial
-      </span>
-      <span className="flex-1">{children}</span>
-    </div>
   )
 }
 

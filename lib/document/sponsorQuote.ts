@@ -17,6 +17,7 @@ import { VALIDITY_OPTIONS, buildQuoteNumber, cohortCount, unitWord, wholeNumber 
 
 import type { DocBlock, RichPart } from './blocks'
 import { flattenBullets, parseBullets } from './bullets'
+import { specimenRows } from './specimenText'
 
 /** "$1,650" for whole dollars, "$1,650.50" otherwise — as the real quotes print. */
 export function docMoney(d: Decimal): string {
@@ -167,6 +168,13 @@ export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
       ),
     })
   })
+
+  // ---- §05 biospecimens
+  const sp = specimenRows(v.formData.specimens, v.formData.cohorts ?? [], v.client)
+  add({ id: 'body.minimumWeight', label: 'Minimum Weight', part: 'body', editable: true, lines: sp.minimumWeight })
+  add({ id: 'body.biospecimens', label: 'Biospecimens', part: 'body', editable: true, lines: sp.biospecimens })
+  add({ id: 'body.processing', label: 'Processing', part: 'body', editable: true, lines: sp.processing })
+  add({ id: 'body.shipping', label: 'Shipping & Handling', part: 'body', editable: true, lines: sp.shipping })
 
   // Free-text rows for anything that fits nowhere else — credit usage, special
   // terms (Heather, 2026-12-03). Typed directly, so nothing to override.

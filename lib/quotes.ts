@@ -1,4 +1,5 @@
 import type { TextOverrides } from './document/blocks'
+import type { SpecimensData } from './specimens'
 
 /**
  * Shared vocabulary for quotes.
@@ -10,26 +11,7 @@ import type { TextOverrides } from './document/blocks'
  * §05's specimen order.
  */
 
-/** Spec §05 — biospecimen type dropdown, in the order reps see it. */
-export const SPECIMEN_TYPES = [
-  'Fresh tissue',
-  'Frozen tissue',
-  'FFPE block',
-  'Whole blood',
-  'Plasma',
-  'Serum',
-  'Buffy coat',
-  'PBMC',
-  'Fresh marrow',
-  'BMMC',
-  'Urine',
-  'Saliva',
-  'Buccal swab',
-  'Nasal swab',
-  'Nasopharyngeal swab',
-  'Stool',
-  'Other',
-] as const
+// The §05 specimen list lives in lib/specimens.ts (SPECIMEN_GROUPS).
 
 /** Spec §01 — quote validity options. */
 export const VALIDITY_OPTIONS = ['30 Day Quote', '60 Day Quote'] as const
@@ -133,6 +115,8 @@ export type QuoteFormData = {
     quoteName?: string
     summaryText?: string
   }
+  /** §05 — biospecimens. */
+  specimens?: SpecimensData
   /** §03 — cohorts. */
   cohorts?: Cohort[]
   /** §03 — only meaningful with more than one cohort; internal, not printed. */
