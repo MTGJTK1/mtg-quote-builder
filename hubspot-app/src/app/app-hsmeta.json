@@ -1,0 +1,25 @@
+{
+  "uid": "mtg_quote_builder_app",
+  "type": "app",
+  "config": {
+    "name": "MTG Quote Builder",
+    "description": "Read-only access for the MT Group quote builder: deal lookup and price-guidance history.",
+    "distribution": "private",
+    "auth": {
+      "type": "static",
+      "requiredScopes": [
+        "crm.objects.deals.read",
+        "crm.objects.contacts.read",
+        "crm.objects.companies.read",
+        "crm.schemas.deals.read"
+      ],
+      "optionalScopes": [],
+      "conditionallyRequiredScopes": []
+    },
+    "permittedUrls": {
+      "fetch": [],
+      "iframe": [],
+      "img": []
+    }
+  }
+}
