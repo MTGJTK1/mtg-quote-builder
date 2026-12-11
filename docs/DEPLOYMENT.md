@@ -89,7 +89,7 @@ Type=simple
 User=studybuilder
 WorkingDirectory=/srv/studybuilder
 EnvironmentFile=/etc/studybuilder.env
-ExecStart=/usr/bin/node node_modules/.bin/next start -p 3000
+ExecStart=/usr/bin/node node_modules/.bin/next start -H 127.0.0.1 -p 3000
 Restart=always
 RestartSec=5
 
@@ -97,12 +97,15 @@ RestartSec=5
 WantedBy=multi-user.target
 ```
 
+`-H 127.0.0.1` matters: `next start` otherwise listens on every interface,
+and port 3000 would be reachable without TLS, around nginx.
+
 Deploying a new version:
 
 ```bash
 cd /srv/studybuilder
 git pull
-npm ci                 # runs prisma generate via postinstall
+npm ci --include=dev   # build tools are dev dependencies; runs prisma generate
 npm run db:deploy      # applies any new migrations
 npm run build
 sudo systemctl restart studybuilder
