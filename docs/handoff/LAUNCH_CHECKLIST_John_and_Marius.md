@@ -39,7 +39,7 @@ Full steps: `hubspot-app/README.md`. Short version:
 - [ ] `npm install -g @hubspot/cli`
 - [ ] `hs account auth` — John logs in to HubSpot, copies the personal access
       key into the terminal.
-- [ ] Download the repo ZIP (branch `claude/elegant-thompson-qsvevp`), `cd`
+- [ ] Download the repo ZIP (branch `main`), `cd`
       into `hubspot-app`.
 - [ ] `hs project upload` — answer yes to create the project. If it errors,
       send the error text to Claude.

@@ -77,8 +77,7 @@ server. Versions are pinned exactly in `package.json`.
 | `docs/DOCKER.md`, `Dockerfile`, `compose.yaml` | **The Docker alternative to the systemd setup** |
 | `docs/handoff/LAUNCH_CHECKLIST_John_and_Marius.md` | **The launch, step by step** |
 
-The working branch is `claude/elegant-thompson-qsvevp`. It hasn't been merged
-to `main` yet, so deploy from that branch for now.
+Deploy from the `main` branch. Updates are merged there once John approves them.
 
 ## 5. Security model
 
