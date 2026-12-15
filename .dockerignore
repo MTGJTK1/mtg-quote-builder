@@ -1,0 +1,17 @@
+# Never in the image: secrets, local builds, history.
+.env
+.env.*
+!.env.example
+.git
+node_modules
+.next
+lib/generated
+# Not needed to build or run the app.
+docs
+tests
+hubspot-app
+*.md
+!lib/docx/README.md
+Dockerfile
+compose.yaml
+.dockerignore
