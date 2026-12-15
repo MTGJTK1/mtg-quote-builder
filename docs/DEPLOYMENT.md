@@ -6,6 +6,10 @@ and nothing moves to a third party.
 
 Written for whoever administers the web server.
 
+Prefer containers? `docs/DOCKER.md` runs the same app in Docker instead of
+the Node install and systemd unit below; DNS, nginx, TLS and the env file are
+unchanged.
+
 ## The shape of it
 
 The quote builder is a Node application, not PHP, so it cannot be dropped into

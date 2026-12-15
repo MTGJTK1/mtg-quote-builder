@@ -74,6 +74,7 @@ server. Versions are pinned exactly in `package.json`.
 | `prisma/seed.ts` | The list of people allowed to sign in |
 | `auth.ts`, `proxy.ts` | Sign-in and the "must be signed in" gate on every page and API |
 | `docs/DEPLOYMENT.md` | **Server setup: nginx, systemd, deploy steps** |
+| `docs/DOCKER.md`, `Dockerfile`, `compose.yaml` | **The Docker alternative to the systemd setup** |
 | `docs/handoff/LAUNCH_CHECKLIST_John_and_Marius.md` | **The launch, step by step** |
 
 The working branch is `claude/elegant-thompson-qsvevp`. It hasn't been merged
@@ -109,7 +110,15 @@ to `main` yet, so deploy from that branch for now.
 
 The steps are in **`docs/handoff/LAUNCH_CHECKLIST_John_and_Marius.md`**, and
 the server specifics (nginx block, systemd unit, deploy commands) are in
-**`docs/DEPLOYMENT.md`**. In short:
+**`docs/DEPLOYMENT.md`**.
+
+**Docker or not, your choice.** The app also comes as a Docker container
+(`docs/DOCKER.md`). It replaces the Node install, the build and the systemd
+unit in step 3 with four `docker compose` commands. The secrets file, nginx,
+certbot and DNS stay the same. It was built and tested on the official
+`node:22-bookworm-slim` image. Use one approach, not both.
+
+In short:
 
 1. **HubSpot token (§2), with John, about 15 minutes.** Install the HubSpot
    CLI on any machine. John logs in. You run `hs project upload` from the
@@ -127,7 +136,7 @@ the server specifics (nginx block, systemd unit, deploy commands) are in
    - `npm run db:seed` once creates the allowed users;
    - `npm run build`;
    - env file, systemd unit, nginx and certbot;
-   - check `curl http://127.0.0.1:3000/api/health` → `{"ok":true,…}`. It
+   - check `curl http://127.0.0.1:3000/api/health` → `{"status":"ok",…}`. It
      returns 503 if the database is unreachable.
 4. **Test a sign-in through nginx** (a hosts-file entry works before DNS exists).
    Then add the DNS record.
@@ -138,9 +147,10 @@ Environment variables are listed with comments in `.env.example` and
 ## 7. Running it afterwards
 
 - **Updating:** `git pull && npm ci --include=dev && npm run db:deploy && npm run build && sudo systemctl restart studybuilder`.
+  With Docker: `git pull`, `docker compose build`, `docker compose run --rm migrate`, `docker compose up -d`.
   Expect updates fairly often in the first weeks while the reps give
   feedback.
-- **Logs:** `journalctl -u studybuilder`. Errors from HubSpot or the database
+- **Logs:** `journalctl -u studybuilder` (Docker: `docker compose logs -f app`). Errors from HubSpot or the database
   are logged there.
 - **Adding or removing a person:** edit the list in `prisma/seed.ts` and run
   `npm run db:seed`. It's safe to re-run and never duplicates anyone. Removing
