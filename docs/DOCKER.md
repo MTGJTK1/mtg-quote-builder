@@ -31,6 +31,8 @@ docker compose up -d
 
 ## Updating
 
+Updates can run by themselves: see `docs/AUTO_UPDATE.md`. By hand:
+
 ```bash
 git pull
 ```

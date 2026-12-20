@@ -1,4 +1,8 @@
-# docker compose up -d --build          start (or update) the app
+# Images come from GitHub's registry, built from main (docs/AUTO_UPDATE.md);
+# deploy/auto-update.sh keeps them current. To build here instead:
+#   docker compose build
+#
+# docker compose up -d                  start the app
 # docker compose run --rm migrate       apply database migrations
 # docker compose run --rm migrate npm run db:seed   create the allowed users (once)
 #
@@ -7,7 +11,7 @@
 services:
   app:
     build: { context: ., target: runtime }
-    image: mtg-quote-builder
+    image: ghcr.io/mtgjtk1/mtg-quote-builder:latest
     env_file: /etc/studybuilder.env
     # Only nginx on this machine reaches it; never published on all interfaces.
     ports:
@@ -16,6 +20,6 @@ services:
 
   migrate:
     build: { context: ., target: tools }
-    image: mtg-quote-builder-tools
+    image: ghcr.io/mtgjtk1/mtg-quote-builder-tools:latest
     env_file: /etc/studybuilder.env
     profiles: ["tools"]

@@ -1,0 +1,8 @@
+[Unit]
+Description=Update the quote builder to the newest image from GitHub
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/srv/studybuilder/deploy/auto-update.sh
