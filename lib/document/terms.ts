@@ -19,6 +19,17 @@ export const TERMS: readonly (readonly [string, string])[] = [
   ['Taxes', 'There are none.'],
 ]
 
+/** The sentence that cites an MSA in place of the T&Cs page. */
+export function agreementSentence(agreement: string): string {
+  const a = agreement.trim().replace(/[.\s]+$/, '')
+  return `This quote and any order against this quote are governed by ${a}.`
+}
+
+/** Whether the standard T&Cs print: not when an MSA governs the quote. */
+export function printsTerms(governingAgreement: string | undefined): boolean {
+  return !governingAgreement?.trim()
+}
+
 export const ISSUE_PO_TO = 'THE MT GROUP, INC.'
 export const PAYMENT_TERMS =
   'Payment terms are net 30 days. Invoices will be submitted the month after biospecimen deliveries.'

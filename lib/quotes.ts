@@ -108,6 +108,13 @@ export type QuoteFormData = {
     hubspotCompanyId?: string
     hubspotContactId?: string
     validity?: string
+    /**
+     * The master agreement (MSA) this quote is governed by, e.g. "the
+     * Biological Materials Supply Agreement by and between Natera and MT Group
+     * dated January 23, 2024". When set, the quote cites it and the standard
+     * Terms & Conditions page is left off (John, 2026-12-19).
+     */
+    governingAgreement?: string
     serviceTypes?: string[]
     sponsorSelectedCases?: string
     originalStudyPo?: string

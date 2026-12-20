@@ -24,6 +24,16 @@ export type PriceLineValues = {
   appliesTo?: string
   /** Overrides the indication taken from the cohort, for price history. */
   indication?: string
+  /** A §04 timepoint id when the line prices one timepoint; blank = all. */
+  timepoint?: string
+  // ---- Internal costs (John, 2026-12-19). Never printed.
+  /** What the site charges, $ per unit of this line. */
+  siteCost?: string
+  /** Shipping cost, $ per aliquot (international shipments are priced so). */
+  shipPerAliquot?: string
+  /** Aliquots shipped per unit of this line. */
+  shipAliquots?: string
+  internalNote?: string
 }
 
 export function emptyPriceLine(): PriceLineValues {

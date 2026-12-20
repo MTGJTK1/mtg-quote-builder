@@ -88,6 +88,17 @@ model PriceLine {
   appliesToRef  String?
   /// The rep's indication, when it differs from the cohort description.
   indicationOverride String?
+  /// The §04 timepoint id the line prices (formData.timepoints.ids); null = all.
+  timepointRef       String?
+
+  // --- Internal costs (2026-12-19): never printed, never on the sponsor quote ---
+  /// What the site charges, per unit of this line.
+  siteCost       Decimal? @db.Decimal(12, 2)
+  /// Shipping cost per aliquot (how international shipments are priced).
+  shipPerAliquot Decimal? @db.Decimal(12, 2)
+  /// Aliquots shipped per unit of this line.
+  shipAliquots   Int?
+  internalNote   String?
 
   // --- Line details: internal only, filled from the quote's own sections ---
   indication     String?

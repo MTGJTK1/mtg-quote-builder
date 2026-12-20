@@ -33,6 +33,11 @@ export async function loadQuoteValues(id: string) {
           // label still re-matches; only the rep's own pick is kept.
           appliesTo: l.appliesToKind === 'quote' ? 'quote' : l.appliesToKind === 'cohort' ? (l.appliesToRef ?? '') : '',
           indication: l.indicationOverride ?? '',
+          timepoint: l.timepointRef ?? '',
+          siteCost: l.siteCost?.toFixed(2) ?? '',
+          shipPerAliquot: l.shipPerAliquot?.toFixed(2) ?? '',
+          shipAliquots: l.shipAliquots == null ? '' : String(l.shipAliquots),
+          internalNote: l.internalNote ?? '',
         }))
       : [emptyPriceLine()],
     specimenTypes: quote.specimenTypes,

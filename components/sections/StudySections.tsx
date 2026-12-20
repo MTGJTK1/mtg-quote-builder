@@ -26,7 +26,9 @@ import {
   type Reports,
   type Timeline,
   type Timepoints,
+  withTimepointIds,
 } from '@/lib/studyDesign'
+import { newId } from '@/lib/quoteFormValues'
 
 const field =
   'w-full rounded-md border border-black/15 bg-transparent px-3 py-2 text-sm outline-none focus:border-black/50 disabled:opacity-60 dark:border-white/20 dark:focus:border-white/50'
@@ -80,6 +82,10 @@ function Check({ label, checked, onChange }: { label: ReactNode; checked: boolea
 export function TimepointsSection({ value, onChange }: { value: Timepoints; onChange: (v: Timepoints) => void }) {
   const name = useId()
   const labels = value.labels ?? []
+  const ids = withTimepointIds(value).ids ?? []
+  // Every change stores ids beside the labels, so specimens and price lines
+  // tied to a timepoint stay tied to it when another is removed.
+  const set = (nextLabels: string[], nextIds: string[]) => onChange({ ...value, labels: nextLabels, ids: nextIds })
   return (
     <div className="grid gap-3">
       <div role="radiogroup" aria-label="Collections per subject" className="flex gap-6 text-sm">
@@ -89,29 +95,36 @@ export function TimepointsSection({ value, onChange }: { value: Timepoints; onCh
         </label>
         <label className="flex items-center gap-2">
           <input type="radio" name={name} checked={!!value.multiple}
-            onChange={() => onChange({ ...value, multiple: true, labels: labels.length ? labels : ['', ''] })} />
+            onChange={() =>
+              labels.length
+                ? onChange({ ...value, multiple: true, ids })
+                : onChange({ ...value, multiple: true, labels: ['', ''], ids: [newId(), newId()] })
+            } />
           Multiple timepoints
         </label>
       </div>
       {value.multiple && (
         <>
           {labels.map((l, i) => (
-            <div key={i} className="flex gap-2">
+            <div key={ids[i]} className="flex items-center gap-2">
+              <span className="w-24 shrink-0 text-sm opacity-70">Timepoint {i + 1}</span>
               <input aria-label={`Timepoint ${i + 1}`} className={field} value={l}
-                placeholder={i === 0 ? 'e.g. Baseline, pre-treatment' : 'e.g. 1st trimester, weeks 11-13'}
-                onChange={(e) => onChange({ ...value, labels: labels.map((x, j) => (j === i ? e.target.value : x)) })} />
+                placeholder={i === 0 ? 'e.g. collected pre-therapy' : `e.g. 3-6 weeks after Timepoint ${i}`}
+                onChange={(e) => set(labels.map((x, j) => (j === i ? e.target.value : x)), ids)} />
               <button type="button" className="text-xs text-red-600 underline dark:text-red-400" aria-label={`Remove timepoint ${i + 1}`}
-                onClick={() => onChange({ ...value, labels: labels.filter((_, j) => j !== i) })}>
+                onClick={() => set(labels.filter((_, j) => j !== i), ids.filter((_, j) => j !== i))}>
                 Remove
               </button>
             </div>
           ))}
           <button type="button" className="self-start rounded-md border border-black/15 px-3 py-1.5 text-sm dark:border-white/20"
-            onClick={() => onChange({ ...value, labels: [...labels, ''] })}>
+            onClick={() => set([...labels, ''], [...ids, newId()])}>
             Add a timepoint
           </button>
           <p className="text-xs opacity-50">
-            Labels are free text on purpose — write dates and windows directly. The count is tracked on each price line.
+            Labels are free text on purpose — write windows directly. They print as
+            &ldquo;Timepoint 1 (your label)&rdquo;. In §05, choose which biospecimens are collected at each
+            timepoint; in §10, a price line can price one timepoint.
           </p>
         </>
       )}

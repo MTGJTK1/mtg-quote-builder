@@ -3,8 +3,11 @@
  * Biospecimens, Processing, Shipping & Handling. Each becomes an overridable
  * block in sponsorQuote.ts.
  */
+import type { RichPart } from './blocks'
 import type { Cohort } from '@/lib/quotes'
+import { timepointList, type Timepoints } from '@/lib/studyDesign'
 import {
+  collectedAt,
   orderedSpecimens,
   shipsAs,
   specimenProse,
@@ -60,14 +63,98 @@ function tubePhrase(count?: string, size?: string, type?: string): string {
 export type SpecimenRows = {
   minimumWeight: string[]
   biospecimens: string[]
+  /** Set when the quote has several timepoints: headings and bullets. */
+  biospecimensRich?: RichPart[]
   processing: string[]
   shipping: string[]
+}
+
+const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+function numberWord(n: number): string {
+  return NUMBER_WORDS[n] ?? String(n)
+}
+
+function providedLine(data: SpecimensData, client: string): string {
+  if (!data.providedBySponsor?.trim() || !client.trim()) return ''
+  // Printed as typed: lower-casing would mangle "Streck tubes".
+  return sentence(`${client.trim()} will provide ${data.providedBySponsor.trim()}`)
+}
+
+/**
+ * The Biospecimens sentences for a set of specimens: blood derivatives first,
+ * one sentence per draw (the shared draw, then any drawn in their own tubes),
+ * then everything else in catalogue order.
+ */
+function biospecimenSentences(printed: SpecimenSpec[], data: SpecimensData, named: Cohort[]): string[] {
+  const out: string[] = []
+  const detail = (s: SpecimenSpec) => data.detail[s.name] ?? {}
+  const derivatives = printed.filter((s) => s.bloodDerivative)
+  const shared = derivatives.filter((s) => !detail(s).ownDraw)
+  const own = derivatives.filter((s) => detail(s).ownDraw)
+
+  const drawSentence = (
+    names: SpecimenSpec[],
+    draw: { tubeCount?: string; tubeSize?: string; tubeType?: string; processingWindow?: string },
+  ) => {
+    const tubes = tubePhrase(draw.tubeCount, draw.tubeSize, draw.tubeType)
+    const tubeWord = draw.tubeType?.trim() ? `${draw.tubeType.trim().split(/\s+/)[0]} tube` : 'tube'
+    const delivered = names
+      .map((s) => {
+        const d = detail(s)
+        const vial = d.cryovial?.trim()
+        const aliq = d.aliquots?.trim()
+        if (!vial && !aliq) return ''
+        const prefix = cohortPrefix(d, named) ?? ''
+        return (
+          `${prefix}${specimenProse(s, d)} will be delivered` +
+          (vial ? ` in ${vial} cryovials` : '') +
+          (aliq ? ` (${aliq} ${plural('aliquot', aliq)} per ${tubeWord})` : '')
+        )
+      })
+      .filter(Boolean)
+    out.push(
+      sentence(
+        `Whole blood collected${tubes ? ` in ${tubes}` : ''} and processed to ${joinAnd(names.map((s) => specimenProse(s, detail(s))))}` +
+          (draw.processingWindow?.trim() ? ` ${draw.processingWindow.trim()}` : ''),
+      ),
+    )
+    if (delivered.length) out.push(sentence(joinAnd(delivered)))
+  }
+  if (shared.length) drawSentence(shared, data.bloodDraw ?? {})
+  for (const s of own) {
+    const d = detail(s)
+    drawSentence([s], { ...d, processingWindow: data.bloodDraw?.processingWindow })
+  }
+
+  for (const s of printed.filter((x) => !x.bloodDerivative)) {
+    const d = detail(s)
+    const prefix = cohortPrefix(d, named) ?? ''
+    const name = s.named && d.otherName?.trim() ? d.otherName.trim() : s.name
+    const parts: string[] = []
+    if (s.tubes) {
+      const tubes = tubePhrase(d.tubeCount, d.tubeSize, d.tubeType)
+      out.push(sentence(`${prefix}${name} will be collected${tubes ? ` in ${tubes}` : ''}`))
+      continue
+    }
+    if (s.amount === 'count' && d.amount?.trim()) {
+      parts.push(`${d.amount.trim()} ${plural(s.countNoun ?? 'unit', d.amount)} per subject`)
+    } else if ((s.amount === 'volume' || s.amount === 'freeform') && d.amount?.trim()) {
+      parts.push(`${d.amount.trim()} per subject`)
+    }
+    if (s.preservation && d.preservedAs) parts.push(`preserved as ${d.preservedAs}`)
+    if (s.media && d.media?.trim()) parts.push(`in ${d.media.trim()}`)
+    if (s.aliquoted && d.aliquots?.trim()) parts.push(`in ${d.aliquots.trim()} ${plural('aliquot', d.aliquots)}`)
+    if (s.describe && d.describe?.trim()) parts.push(d.describe.trim())
+    out.push(sentence(`${prefix}${name}${parts.length ? ` — ${parts.join(', ')}` : ''}`))
+  }
+  return out
 }
 
 export function specimenRows(
   data: SpecimensData | undefined,
   cohorts: Cohort[],
   client: string,
+  timepoints?: Timepoints,
 ): SpecimenRows {
   const rows: SpecimenRows = { minimumWeight: [], biospecimens: [], processing: [], shipping: [] }
   if (!data) return rows
@@ -92,65 +179,47 @@ export function specimenRows(
     }
   }
 
-  // ---- Biospecimens: blood derivatives first, as one draw (Heather's wording)
-  const derivatives = printed.filter((s) => s.bloodDerivative)
-  if (derivatives.length) {
-    const draw = data.bloodDraw ?? {}
-    const tubes = tubePhrase(draw.tubeCount, draw.tubeSize, draw.tubeType)
-    const names = derivatives.map((s) => specimenProse(s, detail(s)))
-    rows.biospecimens.push(
-      sentence(
-        `Whole blood collected${tubes ? ` in ${tubes}` : ''} and processed to ${joinAnd(names)}` +
-          (draw.processingWindow?.trim() ? ` ${draw.processingWindow.trim()}` : ''),
-      ),
-    )
-    const tubeWord = draw.tubeType?.trim() ? `${draw.tubeType.trim().split(/\s+/)[0]} tube` : 'tube'
-    const delivered = derivatives
-      .map((s) => {
-        const d = detail(s)
-        const vial = d.cryovial?.trim()
-        const aliq = d.aliquots?.trim()
-        if (!vial && !aliq) return ''
-        const prefix = cohortPrefix(d, named) ?? ''
-        return (
-          `${prefix}${specimenProse(s, d)} will be delivered` +
-          (vial ? ` in ${vial} cryovials` : '') +
-          (aliq ? ` (${aliq} ${plural('aliquot', aliq)} per ${tubeWord})` : '')
-        )
+  // ---- Biospecimens
+  const tps = timepointList(timepoints)
+  if (tps.length > 1) {
+    // Specimens per timepoint (QTE NTA20261219): a heading, then one bullet
+    // per timepoint listing what is collected there.
+    const at = tps.map((tp) => ({
+      tp,
+      lines: biospecimenSentences(printed.filter((s) => collectedAt(detail(s), tp.id)), data, named),
+    }))
+    const same = at.every((x) => x.lines.join(' ') === at[0].lines.join(' '))
+    const count = `${numberWord(tps.length)} timepoints`
+    const rich: RichPart[] = []
+    if (same) {
+      // Nothing differs: the specimens once, then when they are collected.
+      at[0].lines.forEach((text) => rich.push({ kind: 'heading', text }))
+      rich.push({ kind: 'heading', text: `Collected from each subject at the following ${count}:` })
+      rich.push({ kind: 'bullets', items: tps.map((tp) => ({ text: tp.printed, children: [] })) })
+    } else {
+      rich.push({ kind: 'heading', text: `Biospecimens will be collected from each subject at the following ${count}:` })
+      rich.push({
+        kind: 'bullets',
+        items: at.map(({ tp, lines }) => ({
+          text: `${tp.printed} - ${lines.length ? lines.join(' ') : 'No biospecimens.'}`,
+          children: [],
+        })),
       })
-      .filter(Boolean)
-    if (delivered.length) rows.biospecimens.push(sentence(joinAnd(delivered)))
-  }
-
-  for (const s of printed.filter((x) => !x.bloodDerivative)) {
-    const d = detail(s)
-    const prefix = cohortPrefix(d, named) ?? ''
-    const name = s.named && d.otherName?.trim() ? d.otherName.trim() : s.name
-    const parts: string[] = []
-    if (s.tubes) {
-      const tubes = tubePhrase(d.tubeCount, d.tubeSize, d.tubeType)
-      rows.biospecimens.push(sentence(`${prefix}${name} will be collected${tubes ? ` in ${tubes}` : ''}`))
-      continue
     }
-    if (s.amount === 'count' && d.amount?.trim()) {
-      parts.push(`${d.amount.trim()} ${plural(s.countNoun ?? 'unit', d.amount)} per subject`)
-    } else if ((s.amount === 'volume' || s.amount === 'freeform') && d.amount?.trim()) {
-      parts.push(`${d.amount.trim()} per subject`)
-    }
-    if (s.preservation && d.preservedAs) parts.push(`preserved as ${d.preservedAs}`)
-    if (s.media && d.media?.trim()) parts.push(`in ${d.media.trim()}`)
-    if (s.aliquoted && d.aliquots?.trim()) parts.push(`in ${d.aliquots.trim()} ${plural('aliquot', d.aliquots)}`)
-    if (s.describe && d.describe?.trim()) parts.push(d.describe.trim())
-    rows.biospecimens.push(sentence(`${prefix}${name}${parts.length ? ` — ${parts.join(', ')}` : ''}`))
-  }
-
-  if (data.providedBySponsor?.trim() && client.trim()) {
-    const what = data.providedBySponsor.trim()
-    // Printed as typed: lower-casing would mangle "Streck tubes".
-    rows.biospecimens.push(sentence(`${client.trim()} will provide ${what}`))
+    const provided = providedLine(data, client)
+    if (provided) rich.push({ kind: 'closing', text: provided })
+    rows.biospecimensRich = rich
+    rows.biospecimens = rich.flatMap((r) =>
+      r.kind === 'bullets' ? r.items.map((it) => `• ${it.text}`) : [r.text],
+    )
+  } else {
+    rows.biospecimens.push(...biospecimenSentences(printed, data, named))
+    const provided = providedLine(data, client)
+    if (provided) rows.biospecimens.push(provided)
   }
 
   // ---- Processing
+  const derivatives = printed.filter((s) => s.bloodDerivative)
   if (data.protocolDocument?.trim()) {
     rows.processing.push(sentence(`Biospecimens will be processed according to ${data.protocolDocument.trim()}`))
   }

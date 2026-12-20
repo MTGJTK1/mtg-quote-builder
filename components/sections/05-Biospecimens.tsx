@@ -3,6 +3,7 @@
 import { useId } from 'react'
 
 import type { Cohort } from '@/lib/quotes'
+import type { TimepointItem } from '@/lib/studyDesign'
 import {
   CNB_PRESERVATION,
   CRYOVIAL_SIZES,
@@ -30,11 +31,14 @@ export const emptySpecimens = (): SpecimensData => ({ types: [], detail: {} })
 export function BiospecimensSection({
   data,
   cohorts,
+  timepoints = [],
   retrospectiveOnly,
   onChange,
 }: {
   data: SpecimensData
   cohorts: Cohort[]
+  /** The quote's timepoints (§04); a picker appears when there are two or more. */
+  timepoints?: TimepointItem[]
   retrospectiveOnly: boolean
   onChange: (next: SpecimensData) => void
 }) {
@@ -87,6 +91,7 @@ export function BiospecimensSection({
           derivatives={derivatives}
           detail={data.detail}
           cohorts={namedCohorts}
+          timepoints={timepoints}
           onDraw={setDraw}
           onDetail={setDetail}
         />
@@ -98,6 +103,7 @@ export function BiospecimensSection({
           spec={s}
           detail={data.detail[s.name] ?? {}}
           cohorts={namedCohorts}
+          timepoints={timepoints}
           onChange={(patch) => setDetail(s.name, patch)}
         />
       ))}
@@ -225,11 +231,53 @@ function CohortPicker({
   )
 }
 
+/** Which timepoints a specimen is collected at (John, 2026-12-19). */
+function TimepointPicker({
+  timepoints,
+  selected,
+  onChange,
+}: {
+  timepoints: TimepointItem[]
+  selected: string[] | undefined
+  onChange: (ids: string[] | undefined) => void
+}) {
+  if (timepoints.length < 2) return null
+  const set = new Set(selected ?? timepoints.map((t) => t.id))
+  return (
+    <fieldset className="sm:col-span-3">
+      <legend className={small}>Collected at</legend>
+      <div className="flex flex-wrap gap-4">
+        {timepoints.map((t) => (
+          <label key={t.id} className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-4"
+              checked={set.has(t.id)}
+              onChange={() => {
+                const next = new Set(set)
+                if (next.has(t.id)) next.delete(t.id)
+                else next.add(t.id)
+                const ids = timepoints.map((x) => x.id).filter((id) => next.has(id))
+                onChange(ids.length === timepoints.length ? undefined : ids)
+              }}
+            />
+            Timepoint {t.n}{t.label ? `: ${t.label}` : ''}
+          </label>
+        ))}
+      </div>
+      {selected && set.size === 0 && (
+        <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">No timepoint selected — this will not print.</p>
+      )}
+    </fieldset>
+  )
+}
+
 function BloodDrawCard({
   draw,
   derivatives,
   detail,
   cohorts,
+  timepoints,
   onDraw,
   onDetail,
 }: {
@@ -237,6 +285,7 @@ function BloodDrawCard({
   derivatives: SpecimenSpec[]
   detail: Record<string, SpecimenDetail>
   cohorts: Cohort[]
+  timepoints: TimepointItem[]
   onDraw: (patch: Partial<BloodDraw>) => void
   onDetail: (name: string, patch: Partial<SpecimenDetail>) => void
 }) {
@@ -246,8 +295,9 @@ function BloodDrawCard({
         Blood draw, processed to {derivatives.map((d) => d.name.toLowerCase().replace('pbmcs', 'PBMCs')).join(' and ')}
       </legend>
       <p className="mb-3 text-xs opacity-60">
-        One draw for everything processed from it. Ships as what is delivered,
-        not as whole blood.
+        One draw for everything processed from it, unless a product is marked
+        as drawn in its own tubes below. Ships as what is delivered, not as
+        whole blood.
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
         <TextField label="Tubes per subject" value={draw.tubeCount ?? ''} placeholder="e.g. 4" onChange={(tubeCount) => onDraw({ tubeCount })} />
@@ -278,7 +328,26 @@ function BloodDrawCard({
               <span className="text-sm font-medium sm:col-span-3">{d.name} delivered as</span>
               <TextField label="Aliquots per tube" value={dd.aliquots ?? ''} placeholder="e.g. 1" onChange={(aliquots) => onDetail(d.name, { aliquots })} />
               <PickOrType label="Cryovial size" value={dd.cryovial ?? ''} options={CRYOVIAL_SIZES} placeholder="e.g. 5 mL" onChange={(cryovial) => onDetail(d.name, { cryovial })} />
+              {derivatives.length > 1 && (
+                <label className="flex items-center gap-2 text-sm sm:col-span-3">
+                  <input
+                    type="checkbox"
+                    className="size-4"
+                    checked={!!dd.ownDraw}
+                    onChange={(e) => onDetail(d.name, { ownDraw: e.target.checked })}
+                  />
+                  Drawn in its own tubes (e.g. buffy coat from one EDTA tube)
+                </label>
+              )}
+              {dd.ownDraw && derivatives.length > 1 && (
+                <>
+                  <TextField label="Tubes per subject" value={dd.tubeCount ?? ''} placeholder="e.g. 1" onChange={(tubeCount) => onDetail(d.name, { tubeCount })} />
+                  <PickOrType label="Tube size" value={dd.tubeSize ?? ''} options={TUBE_SIZES} placeholder="e.g. 10 mL" onChange={(tubeSize) => onDetail(d.name, { tubeSize })} />
+                  <PickOrType label="Tube type" value={dd.tubeType ?? ''} options={TUBE_TYPES} placeholder="e.g. EDTA" onChange={(tubeType) => onDetail(d.name, { tubeType })} />
+                </>
+              )}
               <CohortPicker cohorts={cohorts} selected={dd.cohortIds} onChange={(cohortIds) => onDetail(d.name, { cohortIds })} />
+              <TimepointPicker timepoints={timepoints} selected={dd.timepointIds} onChange={(timepointIds) => onDetail(d.name, { timepointIds })} />
             </div>
           )
         })}
@@ -291,11 +360,13 @@ function SpecimenCard({
   spec,
   detail: d,
   cohorts,
+  timepoints,
   onChange,
 }: {
   spec: SpecimenSpec
   detail: SpecimenDetail
   cohorts: Cohort[]
+  timepoints: TimepointItem[]
   onChange: (patch: Partial<SpecimenDetail>) => void
 }) {
   const id = useId()
@@ -378,6 +449,7 @@ function SpecimenCard({
         )}
 
         <CohortPicker cohorts={cohorts} selected={d.cohortIds} onChange={(cohortIds) => onChange({ cohortIds })} />
+        <TimepointPicker timepoints={timepoints} selected={d.timepointIds} onChange={(timepointIds) => onChange({ timepointIds })} />
       </div>
     </fieldset>
   )

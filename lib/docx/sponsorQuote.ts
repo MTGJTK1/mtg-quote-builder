@@ -23,17 +23,24 @@ import {
   TextRun,
   UnderlineType,
   type IParagraphOptions,
+  Table,
+  TableRow,
+  TableCell,
+  WidthType,
+  TableLayoutType,
 } from 'docx'
 
 import type { ResolvedBlock } from '@/lib/document/blocks'
 import { flattenBullets } from '@/lib/document/bullets'
-import { ISSUE_PO_TO, LETTERHEAD, PAYMENT_TERMS, TERMS, preparerLine } from '@/lib/document/terms'
+import { ISSUE_PO_TO, LETTERHEAD, PAYMENT_TERMS, TERMS, preparerLine, printsTerms } from '@/lib/document/terms'
 
 const FONT = 'Times New Roman'
 const BODY = 22 // half-points: 11pt
 const TERMS_SIZE = 21 // 10.5pt — deliberately smaller (spec §3)
 /** The left column: 2 inches, in twips. Content sits at this tab stop. */
 const COL = 2880
+/** Letter width less 1in margins each side, in twips. */
+const TEXT_WIDTH = 12240 - 2 * 1440
 const SECTION_GAP = 240 // ~one blank line before a new section label
 
 type Run = { text: string; bold?: boolean; underline?: boolean }
@@ -170,13 +177,15 @@ function blockParagraphs(
 export async function sponsorQuoteDocx(input: {
   blocks: ResolvedBlock[]
   preparedBy: { name: string; email: string }
+  /** When set, an MSA governs the quote and the T&Cs page is left off. */
+  governingAgreement?: string
 }): Promise<Buffer> {
   const logo = await readFile(path.join(process.cwd(), 'public', 'brand', 'mtg-logo.jpg'))
   const head = input.blocks.filter((b) => b.part === 'header')
   const body = input.blocks.filter((b) => b.part === 'body')
   const pricing = input.blocks.filter((b) => b.part === 'pricing')
 
-  const children: Paragraph[] = [
+  const children: (Paragraph | Table)[] = [
     new Paragraph({
       spacing: { after: 120 },
       children: [
@@ -197,23 +206,56 @@ export async function sponsorQuoteDocx(input: {
   children.push(rule())
 
   body.forEach((b, i) => children.push(...blockParagraphs(b, { first: i === 0, keepNext: false })))
-  // The pricing block never splits across a page (spec §3): keep-with-next
-  // on every paragraph but the last.
-  pricing.forEach((b, i) =>
-    children.push(...blockParagraphs(b, { first: false, keepNext: true, lastOfKept: i === pricing.length - 1 })),
-  )
-
-  // Terms & Conditions on their own page, plain heading, 10.5pt.
-  children.push(plain('TERMS AND CONDITIONS', { pageBreakBefore: true, size: TERMS_SIZE, spacing: { after: 240 } }))
-  for (const [label, text] of TERMS) {
-    children.push(labelled(label, [{ text }], { size: TERMS_SIZE, before: 120 }))
+  // The pricing block never splits across a page (spec §3). Keep-with-next
+  // on each paragraph was not enough: LibreOffice split the block anyway
+  // (2026-12-20). So the block sits in one borderless table row that may not
+  // break across pages, with keep-with-next kept as well for Word.
+  if (pricing.length) {
+    const priced = pricing.flatMap((b, i) =>
+      blockParagraphs(b, { first: false, keepNext: true, lastOfKept: i === pricing.length - 1 }),
+    )
+    const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }
+    children.push(
+      new Table({
+        layout: TableLayoutType.FIXED,
+        width: { size: TEXT_WIDTH, type: WidthType.DXA },
+        columnWidths: [TEXT_WIDTH],
+        borders: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none },
+        rows: [
+          new TableRow({
+            cantSplit: true,
+            children: [
+              new TableCell({
+                width: { size: TEXT_WIDTH, type: WidthType.DXA },
+                margins: { top: 0, bottom: 0, left: 0, right: 0 },
+                children: priced,
+              }),
+            ],
+          }),
+        ],
+      }),
+    )
   }
-  children.push(labelled('Issue Purchase Orders to', [{ text: ISSUE_PO_TO }], { size: TERMS_SIZE, before: 120 }))
-  children.push(plain(preparerLine(input.preparedBy.name, input.preparedBy.email), { size: TERMS_SIZE, spacing: { before: 240 } }))
-  children.push(plain(PAYMENT_TERMS, { size: TERMS_SIZE, spacing: { before: 120 } }))
-  // The signature line is literal underscores (spec §3), unlike the rules.
-  children.push(plain('____________________', { size: TERMS_SIZE, spacing: { before: 720 } }))
-  children.push(plain('Authorized Signature', { size: TERMS_SIZE }))
+
+  // Under an MSA the quote ends at the pricing: the agreement's terms govern
+  // (QTE NTA20261219), so no T&Cs page, preparer line or signature.
+  if (printsTerms(input.governingAgreement)) {
+    // Terms & Conditions on their own page, plain heading, 10.5pt.
+    children.push(plain('TERMS AND CONDITIONS', { pageBreakBefore: true, size: TERMS_SIZE, spacing: { after: 240 } }))
+    for (const [label, text] of TERMS) {
+      children.push(labelled(label, [{ text }], { size: TERMS_SIZE, before: 120 }))
+    }
+    children.push(labelled('Issue Purchase Orders to', [{ text: ISSUE_PO_TO }], { size: TERMS_SIZE, before: 120 }))
+    children.push(plain(preparerLine(input.preparedBy.name, input.preparedBy.email), { size: TERMS_SIZE, spacing: { before: 240 } }))
+    children.push(plain(PAYMENT_TERMS, { size: TERMS_SIZE, spacing: { before: 120 } }))
+    // The signature line is literal underscores (spec §3), unlike the rules.
+    children.push(plain('____________________', { size: TERMS_SIZE, spacing: { before: 720 } }))
+    children.push(plain('Authorized Signature', { size: TERMS_SIZE }))
+  } else {
+    // The pricing table now ends the document, and a Word document may not
+    // end in a table: close it with an empty paragraph.
+    children.push(plain(''))
+  }
 
   const doc = new Document({
     creator: 'The MT Group',

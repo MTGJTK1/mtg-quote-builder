@@ -6,8 +6,10 @@
  * and the Word generator will consume the same blocks. One composition, so the
  * three can never disagree.
  *
- * Internal-only material (pricing notes, site costs, price guidance) has no
- * path into this module's input — keep it that way.
+ * Internal-only material must never print. Price guidance has no path into
+ * this module's input. The price lines do carry internal costs (site cost,
+ * shipping per aliquot, internal note): this module reads only their label,
+ * rate, unit and quantity — keep it that way (tests/timepoints.test.ts).
  */
 import Decimal from 'decimal.js'
 
@@ -18,6 +20,7 @@ import { VALIDITY_OPTIONS, buildQuoteNumber, cohortCount, unitWord, wholeNumber 
 import type { DocBlock, RichPart } from './blocks'
 import { flattenBullets, parseBullets } from './bullets'
 import { specimenRows } from './specimenText'
+import { agreementSentence } from './terms'
 import { orderedSpecimens, specimenProse } from '@/lib/specimens'
 import {
   callbackParts,
@@ -208,6 +211,14 @@ export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
     id: 'body.summary', label: 'Summary', part: 'body', editable: true,
     lines: [(v.formData.summary?.summaryText ?? '').trim() || draftSummary(v)],
   })
+  // An MSA reference replaces the T&Cs page, so it is a fact from §01, not
+  // wording a rep can hide here (hiding it would leave the quote with no terms).
+  if (header.governingAgreement?.trim()) {
+    add({
+      id: 'body.agreement', label: 'Governing Agreement', part: 'body', editable: false,
+      lines: [agreementSentence(header.governingAgreement)],
+    })
+  }
   const services = header.serviceTypes ?? []
   add({
     id: 'body.serviceType', label: 'Service Type', part: 'body', editable: true,
@@ -271,9 +282,24 @@ export function composeSponsorQuote(v: QuoteFormValues): DocBlock[] {
   })
 
   // ---- §05 biospecimens
-  const sp = specimenRows(v.formData.specimens, v.formData.cohorts ?? [], v.client)
+  // §04 is not asked on a retrospective-only or design-unchanged quote, so
+  // timepoints left over from an earlier answer must not print.
+  const retroOnly = services.length === 1 && services[0] === 'Retrospective'
+  const sp = specimenRows(
+    v.formData.specimens,
+    v.formData.cohorts ?? [],
+    v.client,
+    retroOnly || minimalExtension ? undefined : v.formData.timepoints,
+  )
   add({ id: 'body.minimumWeight', label: 'Minimum Weight', part: 'body', editable: true, lines: sp.minimumWeight })
-  add({ id: 'body.biospecimens', label: 'Biospecimens', part: 'body', editable: true, lines: sp.biospecimens })
+  if (sp.biospecimensRich) {
+    blocks.push({
+      id: 'body.biospecimens', label: 'Biospecimens', part: 'body', editable: true,
+      rich: sp.biospecimensRich, lines: richLines(sp.biospecimensRich),
+    })
+  } else {
+    add({ id: 'body.biospecimens', label: 'Biospecimens', part: 'body', editable: true, lines: sp.biospecimens })
+  }
   add({ id: 'body.processing', label: 'Processing', part: 'body', editable: true, lines: sp.processing })
 
   // ---- §07 clinical data, §08 reports, §12 callbacks, §09 timeline

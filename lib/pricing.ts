@@ -21,6 +21,8 @@ export const PRICE_UNITS = [
   'block',
   'tube',
   'shipment',
+  // Shipping per subject per timepoint (QTE NTA20261219: "$150 / Timepoint").
+  'timepoint',
   'callback',
   FLAT_FEE,
 ] as const

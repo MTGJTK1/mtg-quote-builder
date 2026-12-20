@@ -4,7 +4,6 @@ import { Prisma } from '@/lib/generated/prisma/client'
 
 import { isFlatFee, quoteTotal } from './pricing'
 import { lineDetails } from './priceLineDetails'
-import { timepointCount } from './studyDesign'
 import { QUOTE_STATUS_VALUES, buildQuoteNumber, type QuoteFormData } from './quotes'
 
 export type QuoteInput = {
@@ -43,6 +42,11 @@ export type PriceLineData = {
   collectionType: 'PROSPECTIVE' | 'RETROSPECTIVE' | null
   bundleKey: string | null
   timepoints: number
+  timepointRef: string | null
+  siteCost: string | null
+  shipPerAliquot: string | null
+  shipAliquots: number | null
+  internalNote: string | null
 }
 
 export type ParseResult =
@@ -167,13 +171,42 @@ function parsePriceLines(value: unknown, formData: QuoteFormData, errors: string
       }
     }
 
+    // Internal costs: optional, but if typed they must be usable numbers.
+    const costOf = (key: string, what: string): string | null => {
+      const raw = str(r[key]).replace(/[$,\s]/g, '')
+      if (!raw) return null
+      try {
+        const d = new Decimal(raw)
+        if (!d.isFinite() || d.isNegative()) throw new Error()
+        if (d.decimalPlaces() > 2) {
+          errors.push(`${where}: the ${what} has more than two decimal places.`)
+          return null
+        }
+        return d.toFixed(2)
+      } catch {
+        errors.push(`${where}: the ${what} must be a dollar amount.`)
+        return null
+      }
+    }
+    const siteCost = costOf('siteCost', 'site cost')
+    const shipPerAliquot = costOf('shipPerAliquot', 'shipping cost per aliquot')
+    const aliqRaw = str(r.shipAliquots).replace(/[,\s]/g, '')
+    let shipAliquots: number | null = null
+    if (aliqRaw) {
+      if (/^\d+$/.test(aliqRaw)) shipAliquots = Number(aliqRaw)
+      else errors.push(`${where}: aliquots shipped must be a whole number.`)
+    }
+
     if (rate) {
       // Line details are derived here, on the server, from the same helper
       // the form shows them with — the rep never tags a line by hand.
       const appliesTo = str(r.appliesTo)
       const indicationOverride = str(r.indication) || null
       const d = lineDetails(
-        { label, rate: rateRaw, unit, quantity: qtyRaw, appliesTo, indication: indicationOverride ?? '' },
+        {
+          label, rate: rateRaw, unit, quantity: qtyRaw, appliesTo,
+          indication: indicationOverride ?? '', timepoint: str(r.timepoint),
+        },
         formData,
       )
       out.push({
@@ -189,7 +222,12 @@ function parsePriceLines(value: unknown, formData: QuoteFormData, errors: string
         specimens: d.specimens as Prisma.InputJsonValue,
         collectionType: d.collectionType,
         bundleKey: d.bundleKey,
-        timepoints: timepointCount(formData.timepoints),
+        timepoints: d.timepoints,
+        timepointRef: d.timepoint?.id ?? null,
+        siteCost,
+        shipPerAliquot,
+        shipAliquots,
+        internalNote: str(r.internalNote) || null,
       })
     }
   })

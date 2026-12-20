@@ -17,6 +17,7 @@ import {
   TimelineSection,
   TimepointsSection,
 } from '@/components/sections/StudySections'
+import { timepointList } from '@/lib/studyDesign'
 import { TOTAL_DISPLAYS, draftSummary } from '@/lib/document/sponsorQuote'
 import { composeSponsorQuote } from '@/lib/document/sponsorQuote'
 import { orderedSpecimens } from '@/lib/specimens'
@@ -78,6 +79,7 @@ export function QuoteForm({
   const [errors, setErrors] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [downloading, setDownloading] = useState(false)
 
   function set<K extends keyof QuoteFormValues>(key: K, value: QuoteFormValues[K]) {
     setValues((v) => ({ ...v, [key]: value }))
@@ -141,6 +143,35 @@ export function QuoteForm({
         ? serviceTypes.filter((t) => t !== type)
         : [...serviceTypes, type],
     )
+  }
+
+  /** The Word file from the form as it stands: unsaved, even incomplete. */
+  async function downloadDraft() {
+    setDownloading(true)
+    try {
+      const response = await fetch('/api/quotes/draft-docx', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(values),
+      })
+      if (!response.ok) {
+        setErrors(['Could not build the Word draft. Try again, or save and use Download Word.'])
+        return
+      }
+      const blob = await response.blob()
+      const disposition = response.headers.get('Content-Disposition') ?? ''
+      const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(disposition)?.[1] ?? 'quote (draft).docx')
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = name
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } finally {
+      setDownloading(false)
+    }
   }
 
   async function save(event: React.FormEvent) {
@@ -330,6 +361,24 @@ export function QuoteForm({
               </select>
             )}
           </Field>
+          <div className="sm:col-span-2">
+            <Field label="Governed by an MSA or other agreement">
+              {(id) => (
+                <input
+                  id={id}
+                  className={field}
+                  value={header.governingAgreement ?? ''}
+                  onChange={(e) => setHeader('governingAgreement', e.target.value)}
+                  placeholder="the Biological Materials Supply Agreement by and between Natera and MT Group dated January 23, 2024"
+                />
+              )}
+            </Field>
+            <p className="mt-1 text-xs opacity-60">
+              Leave blank for the standard Terms &amp; Conditions. If filled in, the quote says
+              &ldquo;This quote and any order against this quote are governed by …&rdquo; and the
+              Terms &amp; Conditions page is left off.
+            </p>
+          </div>
           <Field label="HubSpot deal name">
             {(id) => (
               <input
@@ -420,6 +469,7 @@ export function QuoteForm({
         <BiospecimensSection
           data={values.formData.specimens ?? emptySpecimens()}
           cohorts={values.formData.cohorts ?? []}
+          timepoints={retrospectiveOnly || minimal ? [] : timepointList(values.formData.timepoints)}
           retrospectiveOnly={retrospectiveOnly}
           onChange={(specimens) =>
             setValues((v) => ({
@@ -623,6 +673,15 @@ export function QuoteForm({
           className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
         >
           {saving ? 'Saving…' : quoteId ? 'Save changes' : 'Create quote'}
+        </button>
+        <button
+          type="button"
+          onClick={downloadDraft}
+          disabled={downloading}
+          className="rounded-md border border-black/15 px-4 py-2 text-sm disabled:opacity-50 dark:border-white/20"
+          title="Downloads the quote as it is on screen now, without saving it"
+        >
+          {downloading ? 'Building…' : 'Download draft (.docx)'}
         </button>
         <Link
           href={quoteId ? `/quotes/${quoteId}` : '/quotes'}

@@ -12,6 +12,7 @@ import {
   PAYMENT_TERMS,
   TERMS,
   preparerLine,
+  printsTerms,
 } from '@/lib/document/terms'
 import { loadQuoteValues } from '@/lib/quoteFromDb'
 
@@ -80,30 +81,36 @@ export default async function SponsorPreviewPage({
           ))}
         </div>
 
-        <section className="mt-10 border-t border-dashed border-black/30 pt-6 text-[14px]">
-          <p className="mb-1 text-[11px] tracking-wide uppercase opacity-50">
-            Page break — Terms and Conditions start a new page
-          </p>
-          <h2 className="mb-3">TERMS AND CONDITIONS</h2>
-          <div className="flex flex-col gap-2">
-            {TERMS.map(([label, text]) => (
-              <div key={label} className="grid grid-cols-[10rem_1fr] gap-4">
-                <span className="font-bold">{label}:</span>
-                <span>{text}</span>
+        {printsTerms(values.formData.header?.governingAgreement) ? (
+          <section className="mt-10 border-t border-dashed border-black/30 pt-6 text-[14px]">
+            <p className="mb-1 text-[11px] tracking-wide uppercase opacity-50">
+              Page break — Terms and Conditions start a new page
+            </p>
+            <h2 className="mb-3">TERMS AND CONDITIONS</h2>
+            <div className="flex flex-col gap-2">
+              {TERMS.map(([label, text]) => (
+                <div key={label} className="grid grid-cols-[10rem_1fr] gap-4">
+                  <span className="font-bold">{label}:</span>
+                  <span>{text}</span>
+                </div>
+              ))}
+              <div className="grid grid-cols-[10rem_1fr] gap-4">
+                <span className="font-bold">Issue Purchase Orders to:</span>
+                <span>{ISSUE_PO_TO}</span>
               </div>
-            ))}
-            <div className="grid grid-cols-[10rem_1fr] gap-4">
-              <span className="font-bold">Issue Purchase Orders to:</span>
-              <span>{ISSUE_PO_TO}</span>
             </div>
-          </div>
-          <p className="mt-4">{preparerLine(preparedBy.name, preparedBy.email)}</p>
-          <p className="mt-2">{PAYMENT_TERMS}</p>
-          <div className="mt-10">
-            <div>____________________</div>
-            <div>Authorized Signature</div>
-          </div>
-        </section>
+            <p className="mt-4">{preparerLine(preparedBy.name, preparedBy.email)}</p>
+            <p className="mt-2">{PAYMENT_TERMS}</p>
+            <div className="mt-10">
+              <div>____________________</div>
+              <div>Authorized Signature</div>
+            </div>
+          </section>
+        ) : (
+          <p className="mt-10 border-t border-dashed border-black/30 pt-4 text-[11px] tracking-wide uppercase opacity-50">
+            No Terms and Conditions page — this quote is governed by the agreement cited above
+          </p>
+        )}
       </article>
     </main>
   )

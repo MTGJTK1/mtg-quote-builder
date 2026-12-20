@@ -118,6 +118,17 @@ export type SpecimenDetail = {
   cryovial?: string
   /** Cohort ids this specimen is collected from; absent = every cohort. */
   cohortIds?: string[]
+  /**
+   * Timepoint ids this specimen is collected at; absent = every timepoint
+   * (John, 2026-12-19: FFPE at timepoint 1 only, plasma at all three).
+   */
+  timepointIds?: string[]
+  /**
+   * A blood derivative drawn in its own tubes rather than the shared draw
+   * (QTE NTA20261219: plasma from three Streck tubes, buffy coat from one
+   * EDTA tube). Uses this detail's tubeCount / tubeSize / tubeType.
+   */
+  ownDraw?: boolean
 }
 
 /** The draw shared by every blood derivative ticked (plasma, buffy coat …). */
@@ -151,6 +162,12 @@ export function specimenProse(spec: SpecimenSpec, detail?: SpecimenDetail): stri
     .split(' ')
     .map((w) => (/^[A-Z0-9()]{3,}s?$/.test(w) || /^\(.*\)$/.test(w) ? w : w.toLowerCase()))
     .join(' ')
+}
+
+/** Whether a specimen is collected at a timepoint (no timepoints = always). */
+export function collectedAt(detail: SpecimenDetail | undefined, timepointId: string | null): boolean {
+  if (!timepointId || !detail?.timepointIds) return true
+  return detail.timepointIds.includes(timepointId)
 }
 
 /** Where a specimen ships, by its delivered form. */

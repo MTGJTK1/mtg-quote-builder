@@ -4,11 +4,18 @@ import Decimal from 'decimal.js'
 import { useId } from 'react'
 
 import { formatMoney } from '@/lib/money'
-import { describeDetails, lineCohort, lineDetails } from '@/lib/priceLineDetails'
+import {
+  aliquotsPerSubject,
+  describeDetails,
+  lineCohort,
+  lineDetails,
+  lineInternalCost,
+  suggestedQuantity,
+} from '@/lib/priceLineDetails'
 import { emptyPriceLine, type PriceLineValues } from '@/lib/quoteFormValues'
 import { FLAT_FEE, PRICE_UNITS, isFlatFee, lineAmount, quoteTotal } from '@/lib/pricing'
 import type { QuoteFormData } from '@/lib/quotes'
-import { timepointCount } from '@/lib/studyDesign'
+import { timepointList } from '@/lib/studyDesign'
 
 import { PriceGuidance } from './PriceGuidance'
 
@@ -79,7 +86,7 @@ export function PriceLinesEditor({
     <div className="flex flex-col gap-3">
       <p className="text-xs opacity-60">
         Mix any kinds of line: per-subject rates, a setup fee, shipping per
-        shipment, a credit. Leave <strong>quantity</strong> blank to print a
+        shipment, shipping per <strong>timepoint</strong>, a credit. Leave <strong>quantity</strong> blank to print a
         rate without adding it to the total. Use <strong>flat fee</strong> for
         one-off amounts such as a setup fee or a blanket PO allocation, and a
         negative rate for a credit.
@@ -90,6 +97,7 @@ export function PriceLinesEditor({
         const p = parsed[i]
         const amount = p ? lineAmount(p) : null
         const flat = isFlatFee(line.unit)
+        const suggestion = flat ? null : suggestedQuantity(line, formData)
         return (
           <fieldset
             key={i}
@@ -156,6 +164,16 @@ export function PriceLinesEditor({
                 onChange={(e) => update(i, { quantity: e.target.value })}
                 placeholder={flat ? '—' : 'optional'}
               />
+              {suggestion && String(suggestion.quantity) !== line.quantity.trim() && (
+                <button
+                  type="button"
+                  className="mt-1 text-left text-xs underline underline-offset-2 opacity-70"
+                  onClick={() => update(i, { quantity: String(suggestion.quantity) })}
+                  title={suggestion.why}
+                >
+                  Use {suggestion.quantity} ({suggestion.why})
+                </button>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs sm:col-span-4">
               <span className="font-medium">
@@ -238,9 +256,30 @@ function LineDetailsBox({
 }) {
   const d = lineDetails(line, formData)
   const auto = lineCohort({ ...line, appliesTo: '' }, formData.cohorts ?? [])
+  const timepoints = timepointList(formData.timepoints)
   return (
     <div className="grid gap-3 border-t border-black/10 pt-3 sm:col-span-4 dark:border-white/15">
       <div className="grid gap-3 sm:grid-cols-2">
+        {timepoints.length > 1 && (
+          <div className="sm:col-span-2">
+            <label htmlFor={`${id}-timepoint`} className="mb-1 block text-xs font-medium">
+              Timepoint
+            </label>
+            <select
+              id={`${id}-timepoint`}
+              className={field}
+              value={d.timepoint?.id ?? ''}
+              onChange={(e) => onChange({ timepoint: e.target.value })}
+            >
+              <option value="">All timepoints</option>
+              {timepoints.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.printed}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div>
           <label htmlFor={`${id}-applies`} className="mb-1 block text-xs font-medium">
             Prices <span className="font-normal opacity-50">(internal)</span>
@@ -276,9 +315,87 @@ function LineDetailsBox({
         </div>
       </div>
       <p className="text-xs opacity-70">
-        <span className="font-medium">Tracked as:</span> {describeDetails(d, line.unit, timepointCount(formData.timepoints))}
+        <span className="font-medium">Tracked as:</span> {describeDetails(d, line.unit)}
       </p>
+      <InternalCosts id={id} line={line} formData={formData} onChange={onChange} />
       <PriceGuidance bundleKey={d.bundleKey} client={client} contactEmail={contactEmail} quoteId={quoteId} />
     </div>
+  )
+}
+
+/**
+ * Internal costs for a line (John, 2026-12-19): the site's charge and the
+ * shipping cost as $ per aliquot × aliquots, per unit of the line, with the
+ * margin against the rate. Never printed. A per-timepoint line carries its
+ * own site cost, so each timepoint can cost differently.
+ */
+function InternalCosts({
+  id,
+  line,
+  formData,
+  onChange,
+}: {
+  id: string
+  line: PriceLineValues
+  formData: QuoteFormData
+  onChange: (patch: Partial<PriceLineValues>) => void
+}) {
+  const cost = lineInternalCost(line)
+  const aliquotHint = aliquotsPerSubject(line, formData)
+  const per = line.unit.trim() || 'unit'
+  const box = (key: 'siteCost' | 'shipPerAliquot' | 'shipAliquots', label: string, placeholder: string, mode: 'decimal' | 'numeric') => (
+    <div>
+      <label htmlFor={`${id}-${key}`} className="mb-1 block text-xs font-medium">
+        {label}
+      </label>
+      <input
+        id={`${id}-${key}`}
+        className={field}
+        inputMode={mode}
+        value={line[key] ?? ''}
+        placeholder={placeholder}
+        onChange={(e) => onChange({ [key]: e.target.value })}
+      />
+    </div>
+  )
+  return (
+    <details className="rounded-md border border-dashed border-red-700/30 p-3 dark:border-red-400/30" open={!!(line.siteCost || line.shipPerAliquot || line.shipAliquots || line.internalNote)}>
+      <summary className="cursor-pointer text-xs font-medium text-red-800 dark:text-red-300">
+        Internal costs <span className="font-normal opacity-70">(never printed)</span>
+        {cost.perUnit && <span className="ml-2 font-normal">— {formatMoney(cost.perUnit)} / {per}</span>}
+      </summary>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        {box('siteCost', `Site cost ($ per ${per})`, 'e.g. 650', 'decimal')}
+        {box('shipPerAliquot', 'Shipping, $ per aliquot', 'e.g. 35 (international)', 'decimal')}
+        {box('shipAliquots', `Aliquots shipped per ${per}`, aliquotHint ? `${aliquotHint} from §05` : 'e.g. 4', 'numeric')}
+        <div className="sm:col-span-3">
+          <label htmlFor={`${id}-internalNote`} className="mb-1 block text-xs font-medium">
+            Internal note
+          </label>
+          <input
+            id={`${id}-internalNote`}
+            className={field}
+            value={line.internalNote ?? ''}
+            placeholder="e.g. site quoted $650 for TP1, $450 for TP2-3; Ukraine courier"
+            onChange={(e) => onChange({ internalNote: e.target.value })}
+          />
+        </div>
+      </div>
+      {cost.perUnit && (
+        <p className="mt-2 text-xs">
+          {[
+            cost.site && `Site ${formatMoney(cost.site)}`,
+            cost.shipping && `shipping ${formatMoney(cost.shipping)}`,
+          ]
+            .filter(Boolean)
+            .join(' + ')}{' '}
+          = <strong>{formatMoney(cost.perUnit)} / {per}</strong>
+          {cost.total && <> · {formatMoney(cost.total)} for this line</>}
+          {cost.marginPerUnit && (
+            <> · margin {formatMoney(cost.marginPerUnit)} / {per}</>
+          )}
+        </p>
+      )}
+    </details>
   )
 }

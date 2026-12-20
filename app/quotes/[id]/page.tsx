@@ -57,7 +57,7 @@ export default async function EditQuotePage({
         >
           Download Word (.docx)
         </a>
-        <p className="mt-1 text-xs opacity-40">Downloads the last saved version — save first.</p>
+        <p className="mt-1 text-xs opacity-40">Downloads the last saved version. To download unsaved changes, use “Download draft” at the bottom of the form.</p>
         <p className="mt-3 flex flex-wrap gap-4 text-sm">
           <Link href={`/quotes/new?from=${id}&kind=extension`} className="underline underline-offset-4">
             Start an extension of this study

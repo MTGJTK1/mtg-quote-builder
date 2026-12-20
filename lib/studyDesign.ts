@@ -18,6 +18,44 @@ export type Timepoints = {
   multiple?: boolean
   /** Free text on purpose (spec §4: no anchor/offset). */
   labels?: string[]
+  /**
+   * Stable ids, parallel to labels: specimens and price lines that belong to
+   * one timepoint key on them, so removing an earlier timepoint does not
+   * shift them onto the wrong one. Quotes saved before ids existed fall back
+   * to positional ids ("tp1"…), which the form replaces on the next edit.
+   */
+  ids?: string[]
+}
+
+export type TimepointItem = {
+  id: string
+  /** 1-based, as printed: "Timepoint 2". */
+  n: number
+  /** The rep's label, trimmed; may be blank. */
+  label: string
+  /** "Timepoint 1 (collected pre-therapy)", or the label if it names itself. */
+  printed: string
+}
+
+/** The quote's timepoints, or [] for a single collection. */
+export function timepointList(t: Timepoints | undefined): TimepointItem[] {
+  if (!t?.multiple) return []
+  return (t.labels ?? []).map((raw, i) => {
+    const label = raw.trim()
+    const printed = !label
+      ? `Timepoint ${i + 1}`
+      : /^timepoint\b/i.test(label)
+        ? label
+        : `Timepoint ${i + 1} (${label})`
+    return { id: t.ids?.[i] || `tp${i + 1}`, n: i + 1, label, printed }
+  })
+}
+
+/** Ensures every timepoint has a stored id (positional ids become real ones). */
+export function withTimepointIds(t: Timepoints): Timepoints {
+  const labels = t.labels ?? []
+  const ids = labels.map((_, i) => t.ids?.[i] || `tp${i + 1}`)
+  return { ...t, ids }
 }
 
 /** How many collections per subject: 1 unless multiple timepoints are set. */
@@ -27,8 +65,7 @@ export function timepointCount(t: Timepoints | undefined): number {
 }
 
 export function timepointNames(t: Timepoints | undefined): string[] {
-  if (!t?.multiple) return []
-  return (t.labels ?? []).map((l, i) => l.trim() || `Timepoint ${i + 1}`)
+  return timepointList(t).map((tp) => tp.label || `Timepoint ${tp.n}`)
 }
 
 // ---------------------------------------------------------------- §07
