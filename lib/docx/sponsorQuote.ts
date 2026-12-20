@@ -31,6 +31,7 @@ import {
 } from 'docx'
 
 import type { ResolvedBlock } from '@/lib/document/blocks'
+import type { InternalRow } from '@/lib/document/internalNotes'
 import { flattenBullets } from '@/lib/document/bullets'
 import { ISSUE_PO_TO, LETTERHEAD, PAYMENT_TERMS, TERMS, preparerLine, printsTerms } from '@/lib/document/terms'
 
@@ -43,7 +44,10 @@ const COL = 2880
 const TEXT_WIDTH = 12240 - 2 * 1440
 const SECTION_GAP = 240 // ~one blank line before a new section label
 
-type Run = { text: string; bold?: boolean; underline?: boolean }
+type Run = { text: string; bold?: boolean; underline?: boolean; color?: string }
+
+/** Internal annotations: dark red, so nobody mistakes them for quote text. */
+const INTERNAL_RED = 'B00000'
 
 function runs(parts: Run[], size: number): TextRun[] {
   return parts.map(
@@ -51,6 +55,7 @@ function runs(parts: Run[], size: number): TextRun[] {
       new TextRun({
         text: p.text,
         bold: p.bold,
+        color: p.color,
         font: FONT,
         size,
         underline: p.underline ? { type: UnderlineType.SINGLE } : undefined,
@@ -62,7 +67,7 @@ function runs(parts: Run[], size: number): TextRun[] {
  * A labelled row: bold label in the 2in column, content at the tab stop;
  * wrapped lines stay at the content column (hanging indent + tab stop).
  */
-function labelled(label: string, first: Run[], opts: { size?: number; before?: number; keepNext?: boolean } = {}): Paragraph {
+function labelled(label: string, first: Run[], opts: { size?: number; before?: number; keepNext?: boolean; color?: string } = {}): Paragraph {
   const size = opts.size ?? BODY
   return new Paragraph({
     tabStops: [{ type: TabStopType.LEFT, position: COL }],
@@ -70,7 +75,7 @@ function labelled(label: string, first: Run[], opts: { size?: number; before?: n
     spacing: { before: opts.before ?? 0, after: 0 },
     keepNext: opts.keepNext,
     keepLines: opts.keepNext,
-    children: runs([{ text: label ? `${label}:` : '', bold: true }, { text: '\t' }, ...first], size),
+    children: runs([{ text: label ? `${label}:` : '', bold: true, color: opts.color }, { text: '\t' }, ...first], size),
   })
 }
 
@@ -179,6 +184,11 @@ export async function sponsorQuoteDocx(input: {
   preparedBy: { name: string; email: string }
   /** When set, an MSA governs the quote and the T&Cs page is left off. */
   governingAgreement?: string
+  /**
+   * Present only for the internal draft: rows of internal costs and notes,
+   * printed in red after the pricing under an internal-only heading.
+   */
+  internal?: InternalRow[]
 }): Promise<Buffer> {
   const logo = await readFile(path.join(process.cwd(), 'public', 'brand', 'mtg-logo.jpg'))
   const head = input.blocks.filter((b) => b.part === 'header')
@@ -186,6 +196,15 @@ export async function sponsorQuoteDocx(input: {
   const pricing = input.blocks.filter((b) => b.part === 'pricing')
 
   const children: (Paragraph | Table)[] = [
+    // The internal draft says so at the top of the first page.
+    ...(input.internal
+      ? [
+          new Paragraph({
+            spacing: { after: 120 },
+            children: runs([{ text: 'INTERNAL DRAFT — NOT FOR THE SPONSOR. Red text is internal only.', bold: true, color: INTERNAL_RED }], BODY),
+          }),
+        ]
+      : []),
     new Paragraph({
       spacing: { after: 120 },
       children: [
@@ -234,6 +253,27 @@ export async function sponsorQuoteDocx(input: {
           }),
         ],
       }),
+    )
+  }
+
+  // Internal draft only: costs and notes after the pricing, in red.
+  if (input.internal?.length) {
+    children.push(
+      plain('', { spacing: { before: SECTION_GAP } }),
+      new Paragraph({
+        spacing: { before: 0, after: 120 },
+        border: { top: { style: BorderStyle.SINGLE, size: 6, color: INTERNAL_RED, space: 4 } },
+        children: runs([{ text: 'INTERNAL — NOT FOR THE SPONSOR', bold: true, color: INTERNAL_RED }], BODY),
+      }),
+    )
+    input.internal.forEach((row, r) =>
+      row.lines.forEach((line, i) =>
+        children.push(
+          i === 0
+            ? labelled(row.label, [{ text: line, color: INTERNAL_RED }], { before: r === 0 ? 0 : 120, color: INTERNAL_RED })
+            : cont([{ text: line, color: INTERNAL_RED }]),
+        ),
+      ),
     )
   }
 

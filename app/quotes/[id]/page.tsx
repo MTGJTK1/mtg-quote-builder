@@ -55,9 +55,17 @@ export default async function EditQuotePage({
           href={`/api/quotes/${id}/docx`}
           className="mt-3 inline-block rounded-md border border-black/15 px-3 py-1.5 text-sm dark:border-white/20"
         >
-          Download Word (.docx)
+          Download sponsor quote (.docx)
+        </a>{' '}
+        <a
+          href={`/api/quotes/${id}/docx?internal=1`}
+          className="mt-3 inline-block rounded-md border border-black/15 px-3 py-1.5 text-sm dark:border-white/20"
+        >
+          Download internal draft (.docx)
         </a>
-        <p className="mt-1 text-xs opacity-40">Downloads the last saved version. To download unsaved changes, use “Download draft” at the bottom of the form.</p>
+        <p className="mt-1 text-xs opacity-40">
+          These download the last saved version. To download unsaved changes, use the buttons at the bottom of the form.
+        </p>
         <p className="mt-3 flex flex-wrap gap-4 text-sm">
           <Link href={`/quotes/new?from=${id}&kind=extension`} className="underline underline-offset-4">
             Start an extension of this study

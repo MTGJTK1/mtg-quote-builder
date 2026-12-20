@@ -9,7 +9,8 @@ export const dynamic = 'force-dynamic'
 /**
  * POST /api/quotes/draft-docx — the sponsor quote as Word from the form as it
  * stands, saved or not and complete or not (John, 2026-12-19: "download
- * draft quotes"). Nothing is stored. The body is the form's values.
+ * draft quotes"). Nothing is stored. The body is the form's values;
+ * ?internal=1 gives the internal draft with costs and notes.
  */
 export async function POST(request: Request) {
   const { user, denied } = await apiUser()
@@ -40,5 +41,6 @@ export async function POST(request: Request) {
     values.client.trim() && values.quoteName.trim() && !Number.isNaN(date.getTime())
       ? buildQuoteNumber({ sponsorAcronym: values.sponsorAcronym, client: values.client, quoteDate: date, quoteName: values.quoteName })
       : 'Draft quote'
-  return docxResponse(values, preparedBy, `${number} (draft)`)
+  const internal = new URL(request.url).searchParams.get('internal') === '1'
+  return docxResponse(values, preparedBy, number, { internal })
 }

@@ -79,7 +79,7 @@ export function QuoteForm({
   const [errors, setErrors] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [downloading, setDownloading] = useState(false)
+  const [downloading, setDownloading] = useState<'' | 'internal' | 'sponsor'>('')
 
   function set<K extends keyof QuoteFormValues>(key: K, value: QuoteFormValues[K]) {
     setValues((v) => ({ ...v, [key]: value }))
@@ -146,16 +146,16 @@ export function QuoteForm({
   }
 
   /** The Word file from the form as it stands: unsaved, even incomplete. */
-  async function downloadDraft() {
-    setDownloading(true)
+  async function downloadDraft(kind: 'internal' | 'sponsor') {
+    setDownloading(kind)
     try {
-      const response = await fetch('/api/quotes/draft-docx', {
+      const response = await fetch(`/api/quotes/draft-docx${kind === 'internal' ? '?internal=1' : ''}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(values),
       })
       if (!response.ok) {
-        setErrors(['Could not build the Word draft. Try again, or save and use Download Word.'])
+        setErrors(['Could not build the Word file. Try again, or save and use the download buttons at the top of the page.'])
         return
       }
       const blob = await response.blob()
@@ -170,7 +170,7 @@ export function QuoteForm({
       a.remove()
       URL.revokeObjectURL(url)
     } finally {
-      setDownloading(false)
+      setDownloading('')
     }
   }
 
@@ -676,12 +676,21 @@ export function QuoteForm({
         </button>
         <button
           type="button"
-          onClick={downloadDraft}
-          disabled={downloading}
+          onClick={() => downloadDraft('internal')}
+          disabled={!!downloading}
           className="rounded-md border border-black/15 px-4 py-2 text-sm disabled:opacity-50 dark:border-white/20"
-          title="Downloads the quote as it is on screen now, without saving it"
+          title="The quote as it is on screen, with internal costs and notes in red. Not saved first."
         >
-          {downloading ? 'Building…' : 'Download draft (.docx)'}
+          {downloading === 'internal' ? 'Building…' : 'Download internal draft'}
+        </button>
+        <button
+          type="button"
+          onClick={() => downloadDraft('sponsor')}
+          disabled={!!downloading}
+          className="rounded-md border border-black/15 px-4 py-2 text-sm disabled:opacity-50 dark:border-white/20"
+          title="The quote as the sponsor receives it, as it is on screen. Not saved first."
+        >
+          {downloading === 'sponsor' ? 'Building…' : 'Download sponsor quote'}
         </button>
         <Link
           href={quoteId ? `/quotes/${quoteId}` : '/quotes'}

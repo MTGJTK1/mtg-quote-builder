@@ -150,3 +150,24 @@ test('an MSA reference prints and drops the T&Cs page', async () => {
   const withoutTerms = await docxText(MSA)
   assert.ok(withoutTerms.length < withTerms.length)
 })
+
+test('internal draft rows: costs, margin and notes — only for the internal draft', async () => {
+  const { internalRows } = await import('@/lib/document/internalNotes')
+  const v = natera()
+  v.priceLines[1].internalNote = 'site quoted $450 for TP2-3'
+  const rows = internalRows(v)
+  const costs = rows.find((r) => r.label === 'Line Costs')!.lines
+  assert.equal(
+    costs[0],
+    'Timepoint 1 — Cost $790.00 / subject: site $650.00 + shipping $140.00 ($35.00 / aliquot × 4). ' +
+      'Margin $2,060.00 / subject. Line cost $39,500.00.',
+  )
+  assert.match(costs[1], /Note: site quoted \$450 for TP2-3$/)
+  // Costed lines: 142,500 + 92,500 + 92,500 priced; 39,500 + 22,500 + 22,500 cost.
+  assert.deepEqual(rows.find((r) => r.label === 'Cost Summary')!.lines, [
+    'Price of costed lines $327,500.00; internal cost $84,500.00; margin $243,000.00 (74%).',
+  ])
+  // The sponsor composition still carries none of it.
+  const sponsor = composeSponsorQuote(v).flatMap((b) => b.lines).join('\n')
+  assert.ok(!sponsor.includes('site quoted'))
+})

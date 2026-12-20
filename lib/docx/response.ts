@@ -1,4 +1,5 @@
 import { printedBlocks, resolveBlocks } from '@/lib/document/blocks'
+import { internalRows } from '@/lib/document/internalNotes'
 import { composeSponsorQuote } from '@/lib/document/sponsorQuote'
 import type { QuoteFormValues } from '@/lib/quoteFormValues'
 
@@ -12,15 +13,18 @@ export async function docxResponse(
   values: QuoteFormValues,
   preparedBy: { name: string; email: string },
   fileStem: string,
+  opts: { internal?: boolean } = {},
 ): Promise<Response> {
   const blocks = printedBlocks(resolveBlocks(composeSponsorQuote(values), values.formData.documentText))
   const buffer = await sponsorQuoteDocx({
     blocks,
     preparedBy,
     governingAgreement: values.formData.header?.governingAgreement,
+    internal: opts.internal ? internalRows(values) : undefined,
   })
   // "QTE NTA20260730 Clean colonoscopy – plasma.docx", safe for any filesystem.
-  const name = `${fileStem.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'quote'}.docx`
+  const stem = opts.internal ? `${fileStem} (internal draft)` : fileStem
+  const name = `${stem.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'quote'}.docx`
   return new Response(new Uint8Array(buffer), {
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
