@@ -14,19 +14,18 @@ them goes into the image; `.dockerignore` keeps `.env` files out of the build.
 ## First start
 
 ```bash
-docker compose build
-```
-
-```bash
-docker compose run --rm migrate
-```
-
-```bash
-docker compose run --rm migrate npm run db:seed
+docker compose pull
 ```
 
 ```bash
 docker compose up -d
+```
+
+The app creates and updates the database tables itself as it starts. Then,
+once, create the allowed users:
+
+```bash
+docker compose run --rm migrate npm run db:seed
 ```
 
 ## Updating
@@ -38,16 +37,14 @@ git pull
 ```
 
 ```bash
-docker compose build
-```
-
-```bash
-docker compose run --rm migrate
+docker compose pull
 ```
 
 ```bash
 docker compose up -d
 ```
+
+Then check the version in the page footer against `CHANGELOG.md`.
 
 ## Notes
 

@@ -7,10 +7,22 @@ ten minutes, without anyone logging in to the server:
    change to `main`. If they pass, it builds the two Docker images and stores
    them, private, in GitHub's container registry (`ghcr.io`). If anything
    fails, no image is published and the server keeps the last good version.
-2. **The server** checks every 5 minutes (`deploy/auto-update.sh`, run by a
-   systemd timer). When there is a new image it applies the database
-   migrations first, then restarts the app on the new version. If a migration
-   fails, the old version keeps running and the next check tries again.
+2. **The server** pulls the new image and redeploys the app: with Arcane, or
+   with the timer below that checks every 5 minutes (`deploy/auto-update.sh`).
+   Either way works, because the app container applies any database
+   migrations itself as it starts (since 1.2.0). If a migration fails, the
+   container stops with the error in its log (`docker compose logs app`)
+   rather than running new code against an old database.
+
+**Which version is running:** the footer of every page and `/api/health`
+show it, e.g. `v1.2.0 · build 14 · 22fbf29`. What each version contains, and
+anything the deployer must do, is in `CHANGELOG.md`. Images are tagged
+`latest`, with the version (`:1.2.0`) and with the commit.
+
+**Using Arcane instead of the timer:** point Arcane at
+`ghcr.io/mtgjtk1/mtg-quote-builder:latest` (or the compose project in
+`/srv/studybuilder`) with the registry login from step 1, and let it pull and
+redeploy. Skip step 3's timer in that case — don't run both.
 
 Builds use GitHub Actions minutes from the account that owns the repository
 (free plans include a monthly allowance for private repositories; one build
@@ -77,8 +89,9 @@ systemctl list-timers studybuilder-update.timer
 journalctl -u studybuilder-update -n 50
 ```
 
-Each update logs "New version found", the migration output, and "Updated."
-A quiet log means nothing has changed.
+Each update logs "New version found" and "Updated."; the migrations show in
+`docker compose logs app`. A quiet log means nothing has changed. Then check
+the version in the page footer.
 
 ## Afterwards
 
@@ -88,8 +101,8 @@ A quiet log means nothing has changed.
   `/srv/studybuilder` and follow them.
 - **Pausing updates:** `sudo systemctl stop studybuilder-update.timer`
   (`start` to resume).
-- **Going back to an earlier version:** each image is also tagged with the
-  commit it was built from. Stop the timer, set `image:` in `compose.yaml` to
-  `ghcr.io/mtgjtk1/mtg-quote-builder:<commit>`, and run
+- **Going back to an earlier version:** each image is also tagged with its
+  version and its commit. Stop the timer (or Arcane's updates), set `image:`
+  in `compose.yaml` to `ghcr.io/mtgjtk1/mtg-quote-builder:<version>`, and run
   `sudo docker compose up -d app`. Database migrations are not undone by this;
   ask before rolling back across one.

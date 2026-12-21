@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db'
+import { APP_BUILD, APP_COMMIT, APP_VERSION } from '@/lib/version'
 
 // Reads the database at request time — must never be prerendered at build.
 export const dynamic = 'force-dynamic'
@@ -30,6 +31,9 @@ export async function GET() {
     {
       status: ok ? 'ok' : 'degraded',
       app: 'mtg-quote-builder',
+      version: APP_VERSION,
+      build: APP_BUILD,
+      commit: APP_COMMIT,
       database,
       timestamp: new Date().toISOString(),
     },

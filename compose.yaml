@@ -2,8 +2,8 @@
 # deploy/auto-update.sh keeps them current. To build here instead:
 #   docker compose build
 #
-# docker compose up -d                  start the app
-# docker compose run --rm migrate       apply database migrations
+# docker compose up -d                  start the app (it applies database
+#                                       migrations itself as it starts)
 # docker compose run --rm migrate npm run db:seed   create the allowed users (once)
 #
 # Secrets: /etc/studybuilder.env (root-owned, mode 600). See docs/DOCKER.md.
